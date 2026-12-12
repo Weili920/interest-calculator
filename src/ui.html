@@ -85,6 +85,24 @@
   .check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .check .aside { margin-left: auto; }
 
+  /* the rules savings follow (law, bank practice), folded away under the savings inputs */
+  .rules { padding-top: 8px; border-top: 1px solid var(--line-soft); }
+  .rules > summary { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); cursor: pointer;
+                     list-style: none; border-radius: 4px; }
+  .rules > summary::-webkit-details-marker { display: none; }
+  .rules > summary::before { content: ''; width: 5px; height: 5px; margin: 0 1px 0 2px; border-right: 1.5px solid currentColor;
+                             border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+  .rules[open] > summary::before { transform: rotate(45deg); }
+  .rules > summary:hover { color: var(--ink); }
+  .rules > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .rules > summary .aside { margin-left: auto; }
+  .rules > summary .aside.custom { color: var(--accent); }
+  .rules-in { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; }
+  .rules-part { display: flex; flex-direction: column; gap: 10px; }
+  .rules-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 12px; margin: 0; font-size: 12px; }
+  .rules-list dt { color: var(--muted); }
+  .rules-list dd { margin: 0; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums; }
+
   .side-foot { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: 2px; }
   .note { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--faint); }
   .link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
@@ -281,12 +299,54 @@
       </div>
     </div>
     <div class="field">
-      <span class="label">所得稅率<span class="aside">利息超過 27 萬免稅額才課</span></span>
+      <span class="label">所得稅率<span class="aside" id="s-tax-aside"></span></span>
       <div class="seg tight" id="s-tax">
         <button class="on" data-v="0">不計</button><button data-v="5">5%</button><button data-v="12">12%</button><button data-v="20">20%</button><button data-v="30">30%</button><button data-v="40">40%</button>
       </div>
     </div>
-    <label class="check"><input type="checkbox" id="s-premium" checked>扣二代健保補充保費<span class="aside">2.11%</span></label>
+    <label class="check"><input type="checkbox" id="s-premium" checked>扣二代健保補充保費<span class="aside" id="s-premium-aside"></span></label>
+
+    <details class="rules" id="rules">
+      <summary>計算規則<span class="aside" id="r-badge"></span></summary>
+      <div class="rules-in">
+        <div class="seg mini" id="r-mode"><button class="on" data-v="latest">依最新規定</button><button data-v="custom">自訂</button></div>
+        <div class="rules-part" id="r-latest">
+          <dl class="rules-list" id="r-list"></dl>
+          <p class="note" id="r-status"></p>
+        </div>
+        <div class="rules-part" id="r-custom" hidden>
+          <div class="pair">
+            <div class="field">
+              <label class="label" for="r-nhi-rate">補充保費率<span class="aside"></span></label>
+              <div class="input"><input id="r-nhi-rate" data-step="0.01"><span class="unit">%</span></div>
+            </div>
+            <div class="field">
+              <label class="label" for="r-early">中途解約<span class="aside"></span></label>
+              <div class="input"><input id="r-early" data-step="0.5"><span class="unit">折</span></div>
+            </div>
+          </div>
+          <div class="pair">
+            <div class="field">
+              <label class="label" for="r-nhi-from">保費起扣<span class="aside"></span></label>
+              <div class="input"><input id="r-nhi-from" data-kind="money" data-step="1000"><span class="unit">元</span></div>
+            </div>
+            <div class="field">
+              <label class="label" for="r-nhi-cap">保費上限<span class="aside"></span></label>
+              <div class="input"><input id="r-nhi-cap" data-kind="money" data-step="1000000"><span class="unit">元</span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="r-tax-free">儲蓄投資特別扣除額<span class="aside"></span></label>
+            <div class="input"><input id="r-tax-free" data-kind="money" data-step="10000"><span class="unit">元</span></div>
+          </div>
+          <div class="field">
+            <label class="label" for="r-tax-rates">所得稅率級距<span class="aside"></span></label>
+            <div class="input"><input id="r-tax-rates" data-kind="list"><span class="unit">%</span></div>
+          </div>
+          <p class="note" id="r-custom-note"></p>
+        </div>
+      </div>
+    </details>
   </div>
 
   <div class="pane" data-pane="loan" hidden>
@@ -480,25 +540,58 @@ function effectiveRate(rate, mode) {
   return n ? (1 + rate / n) ** n - 1 : rate;
 }
 
-// 二代健保補充保費 on one interest payment: 2.11% once a single payment reaches 2 萬元, on at most
-// 1,000 萬元 of it, rounded to 元.
-const PREMIUM_RATE = 0.0211, PREMIUM_FROM = 20000;
-const premium = interest => interest >= PREMIUM_FROM ? Math.round(Math.min(interest, 1e7) * PREMIUM_RATE) : 0;
+// The rules savings follow that law or bank practice sets, as rules.json (in the repo) gives them:
+// rates in %, amounts in 元, and the date they were last checked. The app fetches the latest from
+// GitHub at start; these built-in ones are for a first start with no connection. A newer `schema`
+// means the math changed, so this version of the app can't use it.
+const RULES_SCHEMA = 1;
+const BUILTIN_RULES = {
+  schema: 1, updated: '2026-12-12',
+  nhiRate: 2.11, nhiFrom: 20000, nhiCap: 10000000,
+  taxFree: 270000, taxRates: [5, 12, 20, 30, 40],
+  earlyRate: 80,
+};
+
+// Rules as rules.json gives them -> as the math below takes them (fractions), or null if anything
+// is missing or out of range:
+//   nhi: 二代健保補充保費 { rate, from: the smallest payment it applies to, cap: the most of one
+//     payment it counts }; taxFree: 儲蓄投資特別扣除額; taxRates: the income tax brackets;
+//   early: the share of the rate a deposit closed early earns.
+function checkRules(j) {
+  const n = (v, lo, hi) => typeof v === 'number' && v >= lo && v <= hi;
+  const frac = p => +(p / 100).toFixed(10);  // 2.11 -> 0.0211 exactly, not 0.021099999999999997
+  if (!j || typeof j !== 'object' || j.schema !== RULES_SCHEMA || !/^\d{4}-\d\d-\d\d$/.test(j.updated)) return null;
+  if (!n(j.nhiRate, 0, 100) || !n(j.nhiFrom, 1, 1e12) || !n(j.nhiCap, 1, 1e12) || !n(j.taxFree, 0, 1e12)
+      || !n(j.earlyRate, 0, 100)) return null;
+  if (!Array.isArray(j.taxRates) || !j.taxRates.length || j.taxRates.length > 10
+      || !j.taxRates.every(r => n(r, 0.01, 100))) return null;
+  return {
+    updated: j.updated,
+    nhi: { rate: frac(j.nhiRate), from: j.nhiFrom, cap: j.nhiCap },
+    taxFree: j.taxFree,
+    taxRates: [...new Set(j.taxRates)].sort((a, b) => a - b).map(frac),
+    early: frac(j.earlyRate),
+  };
+}
+
+// 二代健保補充保費 on one interest payment under `nhi` (as checkRules() gives it, or null for none):
+// nhi.rate once a single payment reaches nhi.from, on at most nhi.cap of it, rounded to 元.
+const premium = (interest, nhi) => nhi && interest >= nhi.from ? Math.round(Math.min(interest, nhi.cap) * nhi.rate) : 0;
 
 // A deposit as the saver sees it. `kind` is 'regular' (零存整付: `principal` plus `monthly`), 'lump'
 // (整存整付: `principal` only) or 'payout' (存本取息). Regular and lump pay all their interest at
-// maturity, payout each month; with `withPremium` every payment loses its 二代健保 premium. `rate`
-// is a yearly rate or rate changes, as for tiersOf().
+// maturity, payout each month; with `nhi` (as for premium()) every payment loses its 二代健保
+// premium. `rate` is a yearly rate or rate changes, as for tiersOf().
 // Returns the monthly rows, what went in (paid), the interest before the premium, the premium
 // (cut), and what comes back in all (value). Payout also gives the first month's payment after it (each).
-function deposit({ kind, principal, monthly, rate, months, mode, withPremium }) {
+function deposit({ kind, principal, monthly, rate, months, mode, nhi }) {
   if (kind === 'payout') {
     const rows = payout(principal, rate, months), interest = sum(rows, 'interest'), first = rows[0].interest;
-    const cut = withPremium ? rows.reduce((s, r) => s + premium(r.interest), 0) : 0;
-    return { rows, paid: principal, interest, cut, value: principal + interest - cut, each: first - (withPremium ? premium(first) : 0) };
+    const cut = rows.reduce((s, r) => s + premium(r.interest, nhi), 0);
+    return { rows, paid: principal, interest, cut, value: principal + interest - cut, each: first - premium(first, nhi) };
   }
   const rows = savings(principal, kind === 'lump' ? 0 : monthly, rate, months, mode), end = rows[rows.length - 1];
-  const interest = end.value - end.paid, cut = withPremium ? premium(Math.round(interest)) : 0;
+  const interest = end.value - end.paid, cut = premium(Math.round(interest), nhi);
   return { rows, paid: end.paid, interest, cut, value: end.value - cut };
 }
 
@@ -509,19 +602,18 @@ function toward(o, goal) {
   const d = deposit(o);
   if (o.kind === 'payout') {
     const pays = d.rows.map(r => r.interest);
-    return [Math.min(...pays), Math.min(...pays.map(g => g - (o.withPremium ? premium(g) : 0)))];
+    return [Math.min(...pays), Math.min(...pays.map(g => g - premium(g, o.nhi)))];
   }
   const gross = goal === 'interest' ? d.interest : d.paid + d.interest;
   return [gross, gross - d.cut];
 }
 
 // What comes back if a deposit is closed at the end of each month. As banks do, the time it ran
-// earns EARLY_RATE (80%) of the rate: regular and lump return the deposits with that interest, less
-// the premium; payout returns the principal less what it was paid above that. The last month is
-// maturity, which pays in full.
-const EARLY_RATE = 0.8;
-function earlyClose(o) {
-  const cut = scaleRates(o.rate, EARLY_RATE);
+// earns `share` (usually 80%) of the rate: regular and lump return the deposits with that interest,
+// less the premium; payout returns the principal less what it was paid above that. The last month
+// is maturity, which pays in full.
+function earlyClose(o, share) {
+  const cut = scaleRates(o.rate, share);
   if (o.kind === 'payout') {
     const full = payout(o.principal, o.rate, o.months), less = payout(o.principal, cut, o.months);
     let over = 0;
@@ -531,30 +623,30 @@ function earlyClose(o) {
     });
   }
   const rows = savings(o.principal, o.kind === 'lump' ? 0 : o.monthly, cut, o.months, o.mode);
-  const out = rows.map(r => r.value - (o.withPremium ? premium(Math.round(r.value - r.paid)) : 0));
+  const out = rows.map(r => r.value - premium(Math.round(r.value - r.paid), o.nhi));
   out[out.length - 1] = deposit(o).value;
   return out;
 }
 
-// Income tax on what deposit() returned, at `bracket`: each year's interest past the 儲蓄投資特別扣除額
-// (TAX_FREE, taken to be unused by any other income) is taxed. Regular and lump deposits are paid
-// all their interest in the year they mature; payout month by month, counted in runs of 12 months.
-const TAX_FREE = 270000;
-function incomeTax(d, kind, bracket) {
+// Income tax on what deposit() returned, at `bracket`: each year's interest past `free`, the
+// 儲蓄投資特別扣除額 (taken to be unused by any other income), is taxed. Regular and lump deposits
+// are paid all their interest in the year they mature; payout month by month, counted in runs of 12 months.
+function incomeTax(d, kind, bracket, free) {
   const years = kind === 'payout' ? group(d.rows, 12).map(g => sum(g, 'interest')) : [d.interest];
-  return Math.round(years.reduce((s, y) => s + Math.max(0, y - TAX_FREE) * bracket, 0));
+  return Math.round(years.reduce((s, y) => s + Math.max(0, y - free) * bracket, 0));
 }
 
 // Into how many equal deposits `o` has to be split so that no single interest payment reaches
-// PREMIUM_FROM, where the premium starts; 1 if none does already.
+// o.nhi.from, where the premium starts; 1 if none does already.
 function splitCount(o) {
+  const from = o.nhi.from;
   const biggest = k => {  // the largest single interest payment of one of k equal parts
     const d = deposit({ ...o, principal: o.principal / k, monthly: o.monthly / k });
     return o.kind === 'payout' ? Math.max(...d.rows.map(r => r.interest)) : Math.round(d.interest);
   };
-  if (biggest(1) < PREMIUM_FROM) return 1;
-  let k = Math.floor(biggest(1) / PREMIUM_FROM) + 1;
-  while (biggest(k) >= PREMIUM_FROM) k++;
+  if (biggest(1) < from) return 1;
+  let k = Math.floor(biggest(1) / from) + 1;
+  while (biggest(k) >= from) k++;
   return k;
 }
 
@@ -563,7 +655,7 @@ function splitCount(o) {
 function monthsToReach(o, target, goal = 'value', limit = 1200) {
   const rows = savings(o.principal, o.kind === 'lump' ? 0 : o.monthly, o.rate, limit, o.mode);
   const i = rows.findIndex(r => {
-    const interest = r.value - r.paid, cut = o.withPremium ? premium(Math.round(interest)) : 0;
+    const interest = r.value - r.paid, cut = premium(Math.round(interest), o.nhi);
     return (goal === 'interest' ? interest : r.value) - cut >= target;
   });
   return i < 0 ? null : i + 1;
@@ -833,11 +925,115 @@ function readPrepays(n) {
   return err ? null : rows.map(([y, a]) => ({ at: Math.round(y * 12), amount: a }));
 }
 
+// ---- the rules savings follow (see checkRules) ----
+// The latest are the built-in ones, or those fetched last time if newer, until GitHub answers.
+// In custom mode each field the user filled replaces its latest value; a blank one follows it.
+const RULES_URL = 'https://raw.githubusercontent.com/Weili920/interest-calculator/main/rules.json';
+let latestJson = BUILTIN_RULES;
+let rulesStatus = 'checking';
+const RULES_STATUS = {
+  checking: d => `正在檢查最新規定，先用 ${d} 版`,
+  fresh: d => `已是最新規定（${d} 版）`,
+  offline: d => `無法取得最新規定，先用 ${d} 版`,
+  bad: d => `線上的規定格式有誤，先用 ${d} 版`,
+  newer: d => `規定的算法改了，請下載新版；先用 ${d} 版`,
+};
+let rulesInUse = checkRules(BUILTIN_RULES);  // the last good rules, for the note under the inputs
+
+// Rules fetched on an earlier run, kept in the saved state: used if no older than the built-in ones.
+function useCachedRules(j) {
+  if (checkRules(j) && j.updated >= latestJson.updated) latestJson = j;
+}
+
+async function fetchRules() {
+  try {
+    const res = await fetch(RULES_URL, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const j = await res.json().catch(() => null);
+    if (j && typeof j.schema === 'number' && j.schema > RULES_SCHEMA) rulesStatus = 'newer';
+    else if (!checkRules(j)) rulesStatus = 'bad';
+    else { latestJson = j; rulesStatus = 'fresh'; }
+  } catch {
+    rulesStatus = 'offline';
+  }
+  update();
+}
+
+// "5, 12、20 / 30" -> [5, 12, 20, 30], or null unless 1 to 10 numbers in [0.01, 100], as checkRules() takes.
+function parseRates(text) {
+  const v = String(text).split(/[,，、/\s]+/).filter(Boolean).map(num);
+  return v.length && v.length <= 10 && v.every(r => r >= 0.01 && r <= 100) ? v : null;
+}
+const ratesText = rates => rates.map(r => plain(r * 100)).join('、');
+
+// The income tax choices: 不計 and each of `rates` (null: keep the choices as they are). Keeps
+// `want` chosen, or the nearest bracket if it's gone.
+function syncTaxSeg(rates, want = pick('s-tax')) {
+  const seg = $('s-tax');
+  if (rates) {
+    const vals = ['0', ...rates.map(r => plain(r * 100))];
+    if ([...seg.children].map(b => b.dataset.v).join() !== vals.join()) {
+      seg.innerHTML = vals.map(v => `<button data-v="${v}">${v === '0' ? '不計' : v + '%'}</button>`).join('');
+    }
+  }
+  const vals = [...seg.children].map(b => b.dataset.v);
+  setSeg('s-tax', vals.includes(want) ? want : vals.reduce((a, v) => (Math.abs(v - want) < Math.abs(a - want) ? v : a)));
+}
+
+// Shows the rules and returns those in force, or null if a custom field is wrong (then the fold
+// opens, so the red field can be seen).
+function activeRules() {
+  const L = checkRules(latestJson), custom = pick('r-mode') === 'custom';
+  $('r-latest').hidden = custom;
+  $('r-custom').hidden = !custom;
+  $('r-badge').textContent = custom ? '自訂' : `依 ${L.updated} 規定`;
+  $('r-badge').classList.toggle('custom', custom);
+  $('r-list').innerHTML = [
+    ['補充保費率', pct(L.nhi.rate, 2)], ['保費起扣', `單次 ${amt(L.nhi.from)}`], ['保費上限', amt(L.nhi.cap)],
+    ['儲蓄投資特別扣除額', amt(L.taxFree)], ['所得稅率級距', ratesText(L.taxRates) + '%'], ['中途解約', `原利率打 ${plain(L.early * 10)} 折`],
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('r-status').textContent = RULES_STATUS[rulesStatus](L.updated);
+  $('r-custom-note').textContent = `留空的項目照最新規定（${L.updated} 版），灰字就是它的值。`;
+  const shown = { 'r-nhi-rate': plain(L.nhi.rate * 100), 'r-early': plain(L.early * 10), 'r-nhi-from': nf0.format(L.nhi.from),
+                  'r-nhi-cap': nf0.format(L.nhi.cap), 'r-tax-free': nf0.format(L.taxFree), 'r-tax-rates': ratesText(L.taxRates) };
+  for (const id in shown) $(id).placeholder = shown[id];
+
+  let R = L;
+  if (custom) {
+    const amount = v => v >= 1 && v <= 1e12;
+    const nhiRate = readOptional('r-nhi-rate', v => v <= 100, '0–100');
+    const early = readOptional('r-early', v => v <= 10, '0–10');
+    const from = readOptional('r-nhi-from', amount, '請輸入金額');
+    const cap = readOptional('r-nhi-cap', amount, '請輸入金額');
+    const free = readOptional('r-tax-free', v => v <= 1e12, '請輸入金額');
+    const text = $('r-tax-rates').value.trim(), rates = text ? parseRates(text) : null;
+    setField($('r-tax-rates'), text && !rates ? '請輸入稅率，以逗號分開' : '');
+    if ([nhiRate, early, from, cap, free].some(Number.isNaN) || (text && !rates)) {
+      // the brackets still follow the list when it's fine, so the choice made under them stays
+      if (!text || rates) syncTaxSeg(rates ? rates.map(r => r / 100) : L.taxRates);
+      $('rules').open = true;
+      return null;
+    }
+    const or = (v, key) => (v == null ? latestJson[key] : v);
+    R = checkRules({
+      ...latestJson, nhiRate: or(nhiRate, 'nhiRate'), nhiFrom: or(from, 'nhiFrom'), nhiCap: or(cap, 'nhiCap'),
+      taxFree: or(free, 'taxFree'), taxRates: rates || latestJson.taxRates, earlyRate: early == null ? latestJson.earlyRate : early * 10,
+    });
+    if (!R) return null;  // can't happen: the fields take only what checkRules() does
+  }
+  syncTaxSeg(R.taxRates);
+  $('s-tax-aside').textContent = `利息超過 ${amt(R.taxFree)}免稅額才課`;
+  $('s-premium-aside').textContent = pct(R.nhi.rate, 2);
+  rulesInUse = R;
+  return R;
+}
+
 const KIND_NAMES = { regular: '零存整付', lump: '整存整付', payout: '存本取息' };
 const MODE_NAMES = { simple: '單利', year: '年複利', quarter: '季複利', month: '月複利', day: '日複利', hour: '時複利' };
 const METHOD_NAMES = { equal: '本息平均攤還', principal: '本金平均攤還' };
 const NOTES = {
-  save: '零存整付每月在月初存入。零存整付、整存整付的利息到期一次給付，存本取息每月給付；單次利息達 2 萬元扣 2.11% 補充保費。中途解約以原利率八折估算。',
+  save: R => `零存整付每月在月初存入。零存整付、整存整付的利息到期一次給付，存本取息每月給付；單次利息達 ${amt(R.nhi.from)}`
+    + `扣 ${pct(R.nhi.rate, 2)} 補充保費。中途解約以原利率打 ${plain(R.early * 10)} 折估算。`,
   loan: '每月利息 = 剩餘本金 × 年利率 ÷ 12，四捨五入到元；寬限期內只繳利息。利率改變、或提前還款選降低月付時，依剩餘本金與期數重算月付。',
   draw: '每月先以年報酬率 ÷ 12 計息，月底再提領；每滿 12 個月，提領金額依「每年調高」增加，可用來跟上通膨。不計稅費。',
 };
@@ -869,7 +1065,8 @@ function calcSave() {
     ? read('s-term', v => v <= 100 && Math.round(v * 12) >= 1, '請輸入年數（最多 100）')
     : read('s-term', v => Number.isInteger(v) && v >= 1 && v <= 1200, '請輸入 1–1200 的整數');
   const target = readOptional('s-target', v => v > 0, '請輸入金額，或留空');
-  if ([P, C, rate, infl, term, target].some(Number.isNaN)) return null;
+  const R = activeRules();
+  if ([P, C, rate, infl, term, target].some(Number.isNaN) || !R) return null;
   if (kind === 'regular' ? P + C === 0 : P === 0) {
     setField($('s-principal'), kind === 'regular' ? '本金和每月存入不能都是 0' : '請輸入金額');
     return null;
@@ -880,7 +1077,7 @@ function calcSave() {
   if (!tiers) return null;
   const fixed = !tiers.length;  // one rate throughout
   const o = { kind, principal: P, monthly: C, rate: fixed ? rate / 100 : [{ from: 1, rate: rate / 100 }, ...tiers],
-              months, mode, withPremium: $('s-premium').checked };
+              months, mode, nhi: $('s-premium').checked ? R.nhi : null };
   const d = deposit(o), interest = d.value - d.paid, isPayout = kind === 'payout';
   const line = [KIND_NAMES[kind], unit === 'y' ? `${plain(term)} 年` : `${term} 個月`];
   if (!isPayout) line.push(MODE_NAMES[mode]);
@@ -890,7 +1087,7 @@ function calcSave() {
   const eff = isPayout ? rate / 100 : effectiveRate(rate / 100, mode);
   if (fixed && !isPayout && mode !== 'simple' && mode !== 'year') facts.push(`有效年利率 <b>${pct(eff, 3)}</b>`);
   if (isPayout && !fixed) {  // the payment moves with the rate
-    const rows = d.rows, after = g => g - (o.withPremium ? premium(g) : 0);
+    const rows = d.rows, after = g => g - premium(g, o.nhi);
     for (let k = 1, shown = 0; k < rows.length && shown < 4; k++) {
       if (rows[k].interest !== rows[k - 1].interest) {
         facts.push(`${k % 12 ? `第 ${k + 1} 個月` : `第 ${k / 12 + 1} 年`}起每月領 <b>${money(after(rows[k].interest))} 元</b>`);
@@ -906,24 +1103,25 @@ function calcSave() {
     if (fixed && (isPayout || mode !== 'simple')) facts.push(`實質年利率 <b>${pct((1 + eff) / (1 + infl / 100) - 1, 2)}</b>`);
   }
   if (d.cut) {
-    facts.push(!isPayout ? `到期利息達 2 萬元，扣補充保費 <b>${money(d.cut)} 元</b>`
-      : fixed ? `每月領息達 2 萬元，每次扣補充保費 <b>${money(d.cut / months)} 元</b>`
-      : `領息達 2 萬元的月份扣補充保費，共 <b>${money(d.cut)} 元</b>`);
+    const from = amt(R.nhi.from);
+    facts.push(!isPayout ? `到期利息達 ${from}，扣補充保費 <b>${money(d.cut)} 元</b>`
+      : fixed ? `每月領息達 ${from}，每次扣補充保費 <b>${money(d.cut / months)} 元</b>`
+      : `領息達 ${from}的月份扣補充保費，共 <b>${money(d.cut)} 元</b>`);
     const k = splitCount(o);
-    facts.push(kind === 'regular' ? `分成 ${k} 個帳戶各存 1/${k}，利息都不到 2 萬，可省 <b>${money(d.cut)} 元</b>`
-      : `拆成 ${k} 張各 ${amt(P / k)}的定存單，${isPayout ? '每月' : ''}利息都不到 2 萬，可省 <b>${money(d.cut)} 元</b>`);
+    facts.push(kind === 'regular' ? `分成 ${k} 個帳戶各存 1/${k}，利息都不到 ${from}，可省 <b>${money(d.cut)} 元</b>`
+      : `拆成 ${k} 張各 ${amt(P / k)}的定存單，${isPayout ? '每月' : ''}利息都不到 ${from}，可省 <b>${money(d.cut)} 元</b>`);
   }
-  const bracket = +pick('s-tax') / 100;
+  const bracket = +pick('s-tax') / 100, free = amt(R.taxFree);
   if (bracket) {
-    const tax = incomeTax(d, kind, bracket);
-    facts.push(tax ? `超過 27 萬免稅額的利息要繳所得稅約 <b>${money(tax)} 元</b>，稅後利息 <b>${money(interest - tax)} 元</b>`
-                   : '利息在 27 萬免稅額內，不用繳所得稅');
-  } else if (isPayout ? d.interest / months * 12 > TAX_FREE : d.interest > TAX_FREE) {
-    facts.push(isPayout ? '每年利息超過 27 萬元免稅額，超過的部分要併入綜合所得'
-                        : '利息在到期那年一次入帳，超過 27 萬元免稅額的部分要併入綜合所得');
+    const tax = incomeTax(d, kind, bracket, R.taxFree);
+    facts.push(tax ? `超過 ${free}免稅額的利息要繳所得稅約 <b>${money(tax)} 元</b>，稅後利息 <b>${money(interest - tax)} 元</b>`
+                   : `利息在 ${free}免稅額內，不用繳所得稅`);
+  } else if (isPayout ? d.interest / months * 12 > R.taxFree : d.interest > R.taxFree) {
+    facts.push(isPayout ? `每年利息超過 ${free}免稅額，超過的部分要併入綜合所得`
+                        : `利息在到期那年一次入帳，超過 ${free}免稅額的部分要併入綜合所得`);
   }
 
-  const early = earlyClose(o);
+  const early = earlyClose(o, R.early);
   const buckets = per => group(d.rows, per).map((g, i) => {
     const last = g[g.length - 1];
     return { label: per === 12 ? `第 ${i + 1} 年` : `第 ${i + 1} 個月`, paid: last.paid, interest: sum(g, 'interest'), value: last.value,
@@ -990,7 +1188,7 @@ function saveCompare(o, mine) {
   if (o.kind !== 'regular') ways.unshift({ label: '存本取息', kind: 'payout', mode: o.mode });
   return {
     title: o.kind === 'regular' ? '計息方式比較' : '存法比較',
-    cols: ['方式', o.withPremium ? '實拿利息' : '利息', '差額'],
+    cols: ['方式', o.nhi ? '實拿利息' : '利息', '差額'],
     rows: ways.map(w => {
       const r = deposit({ ...o, kind: w.kind, mode: w.mode }), v = r.value - r.paid;
       const on = w.kind === o.kind && (w.kind === 'payout' || w.mode === o.mode);
@@ -1205,6 +1403,8 @@ function delta(s, base) {
 function update() {
   current = TABS[tab].calc();
   if (current) lastGood[tab] = current;
+  const note = NOTES[tab];
+  $('note').textContent = typeof note === 'function' ? note(rulesInUse) : note;
   const shown = current || lastGood[tab] || BLANK, base = pinned[tab];
   $('hero-k').textContent = shown.hero.k;
   $('hero-v').innerHTML = current ? fmtV(current.hero) + delta(current.hero, base && base.hero) : '—';
@@ -1382,7 +1582,7 @@ if (host) host.addEventListener('message', e => {
 const SAVED_STATE = '';
 
 function collectState() {
-  const s = { fields: {}, checks: {}, segs: {}, lists: {}, pinned };
+  const s = { fields: {}, checks: {}, segs: {}, lists: {}, pinned, rulesCache: latestJson };
   document.querySelectorAll('.side input[id]').forEach(i => {
     if (i.type === 'checkbox') s.checks[i.id] = i.checked; else s.fields[i.id] = i.value;
   });
@@ -1432,7 +1632,6 @@ function saveState() {
 function switchTab(next) {
   tab = next;
   document.querySelectorAll('.pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
-  $('note').textContent = NOTES[tab];
   const main = $('main');
   main.classList.remove('fade');
   void main.offsetWidth;  // restart the animation
@@ -1491,17 +1690,24 @@ document.addEventListener('input', e => { if (isText(e.target)) update(); });
 document.addEventListener('change', e => { if (e.target.type === 'checkbox') update(); });
 document.addEventListener('focusin', e => { if (isText(e.target)) setTimeout(() => e.target.select()); });
 document.addEventListener('focusout', e => {  // tidy what was typed: 100萬 -> 1,000,000, １．５ -> 1.5
-  const input = e.target, v = isText(input) ? num(input.value) : NaN;
+  const input = e.target;
+  if (isText(input) && input.dataset.kind === 'list') {  // 5,12, 20 -> 5、12、20
+    const rates = parseRates(input.value);
+    if (rates) { input.value = rates.map(plain).join('、'); update(); }
+    return;
+  }
+  const v = isText(input) ? num(input.value) : NaN;
   if (!Number.isFinite(v)) return;
   input.value = input.dataset.kind === 'money' ? nf0.format(v) : plain(v);
   update();
 });
 document.addEventListener('keydown', e => {  // ↑/↓ step the value; Shift for 10 steps
   const input = e.target;
-  if (!isText(input) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  if (!isText(input) || input.dataset.kind === 'list' || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
   e.preventDefault();
   const step = +input.dataset.step * (e.shiftKey ? 10 : 1);
-  const v = Math.max(0, (Number.isFinite(num(input.value)) ? num(input.value) : 0) + (e.key === 'ArrowUp' ? step : -step));
+  const now = num(input.value.trim() ? input.value : input.placeholder);  // a blank rule field starts from the latest value
+  const v = Math.max(0, (Number.isFinite(now) ? now : 0) + (e.key === 'ArrowUp' ? step : -step));
   input.value = input.dataset.kind === 'money' ? nf0.format(v) : plain(v);
   update();
 });
@@ -1509,11 +1715,16 @@ document.addEventListener('keydown', e => {  // ↑/↓ step the value; Shift fo
 const DEFAULTS = collectState();
 const saved = loadState();
 if (saved && typeof saved === 'object') {
+  useCachedRules(saved.rulesCache);
   applyState(saved);
+  // the tax choices follow the rules, which may offer a bracket the page didn't start with
+  activeRules();
+  if (saved.segs) syncTaxSeg(null, String(saved.segs['s-tax']));
   for (const t in TABS) if (saved.pinned && isPin(saved.pinned[t])) pinned[t] = saved.pinned[t];
 }
 switchTab(pick('tabs'));
 update();
+fetchRules();
 </script>
 </body>
 </html>

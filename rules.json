@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "updated": "2026-12-12",
+  "nhiRate": 2.11,
+  "nhiFrom": 20000,
+  "nhiCap": 10000000,
+  "taxFree": 270000,
+  "taxRates": [5, 12, 20, 30, 40],
+  "earlyRate": 80
+}

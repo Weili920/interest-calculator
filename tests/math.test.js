@@ -5,7 +5,11 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui.html'), 'utf8
 const code = html.split('// ---------- math (pure: no DOM) ----------')[1].split('// ---------- page ----------')[0];
 const M = new Function(code + '; return { savings, payout, deposit, premium, monthsToReach, loan, maxLoan, firstTrue,'
   + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount, incomeTax, earlyClose, apr,'
-  + ' drawdown, maxDraw };')();
+  + ' drawdown, maxDraw, checkRules, BUILTIN_RULES };')();
+
+// The tests use fixed rules (those of 2026), not whatever rules.json says now.
+const NHI = { rate: 0.0211, from: 20000, cap: 1e7 }, TAX_FREE = 270000, EARLY = 0.8;
+const prem = x => M.premium(x, NHI);
 
 let fails = 0;
 const near = (name, got, want, tol = 0.01) => {
@@ -130,28 +134,29 @@ is('firstTrue: none -> hi + 1', M.firstTrue(0, 10, () => false) === 11);
 const po = M.payout(5e6, 0.017, 24);
 is('payout: interest each month rounded to 元', po.every(x => x.interest === Math.round(5e6 * 0.017 / 12)));
 near('payout: value is principal + interest so far', end(po).value, 5e6 + 24 * Math.round(5e6 * 0.017 / 12), 0);
-is('premium: none under 2 萬', M.premium(19999) === 0);
-is('premium: 2.11% from 2 萬', M.premium(20000) === 422);
-is('premium: on at most 1,000 萬', M.premium(2e7) === 211000);
+is('premium: none under 2 萬', prem(19999) === 0);
+is('premium: 2.11% from 2 萬', prem(20000) === 422);
+is('premium: on at most 1,000 萬', prem(2e7) === 211000);
+is('premium: none without the rule', M.premium(5e6, null) === 0);
 const base = { principal: 1e6, monthly: 0, rate: r, months: 120, mode: 'month' };
-const lump = M.deposit({ ...base, kind: 'lump', withPremium: true }), gross = 1e6 * (1 + i) ** 120 - 1e6;
-near('deposit, lump: premium on the interest at maturity', lump.cut, M.premium(Math.round(gross)), 0);
+const lump = M.deposit({ ...base, kind: 'lump', nhi: NHI }), gross = 1e6 * (1 + i) ** 120 - 1e6;
+near('deposit, lump: premium on the interest at maturity', lump.cut, prem(Math.round(gross)), 0);
 near('deposit, lump: value after the premium', lump.value, 1e6 + gross - lump.cut);
-const reg = M.deposit({ ...base, kind: 'regular', monthly: 10000, withPremium: false });
+const reg = M.deposit({ ...base, kind: 'regular', monthly: 10000, nhi: null });
 near('deposit, regular: no premium when off', reg.value, end(M.savings(1e6, 10000, r, 120, 'month')).value);
-const big = M.deposit({ kind: 'payout', principal: 2e7, rate: 0.017, months: 12, withPremium: true });
-near('deposit, payout: premium on each monthly payment', big.each, 28333 - M.premium(28333), 0);
-const reach = M.monthsToReach({ ...base, kind: 'lump', withPremium: false }, 1.2e6);
+const big = M.deposit({ kind: 'payout', principal: 2e7, rate: 0.017, months: 12, nhi: NHI });
+near('deposit, payout: premium on each monthly payment', big.each, 28333 - prem(28333), 0);
+const reach = M.monthsToReach({ ...base, kind: 'lump', nhi: null }, 1.2e6);
 near('monthsToReach: first month at 1.2 x', reach, Math.ceil(Math.log(1.2) / Math.log(1 + i)), 0);
 is('monthsToReach: null when out of reach', M.monthsToReach({ ...base, rate: 0, kind: 'lump' }, 2e6) === null);
-const lump1 = { kind: 'lump', principal: 1e6, monthly: 0, rate: r, months: 12, mode: 'month', withPremium: true };
+const lump1 = { kind: 'lump', principal: 1e6, monthly: 0, rate: r, months: 12, mode: 'month', nhi: NHI };
 near('monthsToReach, interest: first month with 2 萬 after the premium', M.monthsToReach(lump1, 20000, 'interest'),
      Math.ceil(Math.log(1 + 20000 / 1e6 / (1 - 0.0211)) / Math.log(1 + i)), 0);
 
 // ---- reaching a target ----
 const viaP = goal => p => M.toward({ ...lump1, principal: p }, goal);
 near('toward, interest: interest after the premium', viaP('interest')(2e6)[1],
-     2e6 * ((1 + i) ** 12 - 1) - M.premium(Math.round(2e6 * ((1 + i) ** 12 - 1))));
+     2e6 * ((1 + i) ** 12 - 1) - prem(Math.round(2e6 * ((1 + i) ** 12 - 1))));
 near('toward, value: principal + interest before the premium', viaP('value')(1e6)[0], 1e6 * (1 + i) ** 12);
 const least = (name, target, f, hi = 1e12) => {
   const x = M.leastAmount(target, hi, f);
@@ -165,11 +170,11 @@ const past = least('leastAmount, interest 20,000 (past the premium)', 20000, via
 near('  needs about 20,000 / (1 - 2.11%) before the premium', viaP('interest')(past)[0], 20000 / (1 - 0.0211), 1);
 least('leastAmount, value 1,050,000', 1050000, viaP('value'), 1050000);
 least('leastAmount, regular: monthly deposit for 50 萬 of interest',
-      500000, c => M.toward({ ...base, kind: 'regular', monthly: c, withPremium: true }, 'interest'));
+      500000, c => M.toward({ ...base, kind: 'regular', monthly: c, nhi: NHI }, 'interest'));
 least('leastAmount, payout: 3 萬 a month', 30000,
-      p => M.toward({ kind: 'payout', principal: p, rate: r, months: 12, withPremium: true }, 'payout'));
+      p => M.toward({ kind: 'payout', principal: p, rate: r, months: 12, nhi: NHI }, 'payout'));
 is('leastAmount: hi + 1 when out of reach', M.leastAmount(1, 100, () => [0, 0]) === 101);
-const viaR = rr => M.toward({ ...lump1, rate: rr, withPremium: false }, 'interest');
+const viaR = rr => M.toward({ ...lump1, rate: rr, nhi: null }, 'interest');
 const need = M.leastRate(20000, viaR);
 near('leastRate: 2 萬 on 100 萬 in a year, monthly compounding', need, 12 * (1.02 ** (1 / 12) - 1), 1e-5);
 is('  rounded up to 0.001 個百分點, and reaches it', Math.abs(need * 1e5 - Math.round(need * 1e5)) < 1e-6 && viaR(need)[1] >= 20000);
@@ -186,26 +191,26 @@ const splitIn = (name, o) => {
   is(`splitCount, ${name}: ${k} (${gross(k)} each, ${k > 1 ? gross(k - 1) : '-'} with one fewer)`,
      gross(k) < 20000 && (k === 1 || gross(k - 1) >= 20000));
 };
-splitIn('lump 100 萬, 10 years', { ...base, kind: 'lump', withPremium: true });
+splitIn('lump 100 萬, 10 years', { ...base, kind: 'lump', nhi: NHI });
 splitIn('lump 100 萬, 1 year (under 2 萬 already)', { ...lump1 });
-splitIn('regular 100 萬 + 1 萬 a month, 10 years', { ...base, kind: 'regular', monthly: 10000, withPremium: true });
-splitIn('payout 2,000 萬', { kind: 'payout', principal: 2e7, monthly: 0, rate: 0.017, months: 12, withPremium: true });
+splitIn('regular 100 萬 + 1 萬 a month, 10 years', { ...base, kind: 'regular', monthly: 10000, nhi: NHI });
+splitIn('payout 2,000 萬', { kind: 'payout', principal: 2e7, monthly: 0, rate: 0.017, months: 12, nhi: NHI });
 
 // ---- income tax ----
-const lumpBig = M.deposit({ ...base, kind: 'lump', principal: 5e6, withPremium: true });
-near('incomeTax, lump: interest past 27 萬 at maturity, 12%', M.incomeTax(lumpBig, 'lump', 0.12),
+const lumpBig = M.deposit({ ...base, kind: 'lump', principal: 5e6, nhi: NHI });
+near('incomeTax, lump: interest past 27 萬 at maturity, 12%', M.incomeTax(lumpBig, 'lump', 0.12, TAX_FREE),
      Math.round((lumpBig.interest - 270000) * 0.12), 0);
-is('incomeTax: none under 27 萬', M.incomeTax(lump, 'lump', 0.4) === 0);
-const poBig = M.deposit({ kind: 'payout', principal: 3e7, rate: 0.017, months: 30, withPremium: true });
+is('incomeTax: none under 27 萬', M.incomeTax(lump, 'lump', 0.4, TAX_FREE) === 0);
+const poBig = M.deposit({ kind: 'payout', principal: 3e7, rate: 0.017, months: 30, nhi: NHI });
 const perYear = Math.round(3e7 * 0.017 / 12);
-near('incomeTax, payout: each 12 months past 27 萬, the last 6 months under it', M.incomeTax(poBig, 'payout', 0.2),
+near('incomeTax, payout: each 12 months past 27 萬, the last 6 months under it', M.incomeTax(poBig, 'payout', 0.2, TAX_FREE),
      Math.round(2 * (perYear * 12 - 270000) * 0.2 + Math.max(0, perYear * 6 - 270000) * 0.2), 0);
 
 // ---- closing early ----
-const ec = M.earlyClose({ ...base, kind: 'lump', withPremium: false });
+const ec = M.earlyClose({ ...base, kind: 'lump', nhi: null }, EARLY);
 near('earlyClose, lump: after 5 years, 80% of the rate', ec[59], 1e6 * (1 + i * 0.8) ** 60);
 near('earlyClose, lump: maturity pays in full', ec[119], 1e6 * (1 + i) ** 120);
-const ecp = M.earlyClose({ kind: 'payout', principal: 1e6, monthly: 0, rate: 0.017, months: 24 });
+const ecp = M.earlyClose({ kind: 'payout', principal: 1e6, monthly: 0, rate: 0.017, months: 24 }, EARLY);
 near('earlyClose, payout: 20% of a year of interest comes back off the principal', ecp[11],
      1e6 - 12 * (Math.round(1e6 * 0.017 / 12) - Math.round(1e6 * 0.017 * 0.8 / 12)), 0);
 
@@ -217,12 +222,12 @@ near('tiers, daily: a year at 1% then a year at 2%', end(M.savings(1e6, 0, st, 2
      1e6 * (1 + 0.01 / 365) ** 365 * (1 + 0.02 / 365) ** 365);
 near('tiers, one tier is the same as the rate', end(M.savings(1e6, 1e4, [{ from: 1, rate: r }], 60, 'quarter')).value,
      end(M.savings(1e6, 1e4, r, 60, 'quarter')).value, 1e-6);
-const pt = M.deposit({ kind: 'payout', principal: 2e7, rate: st, months: 24, withPremium: true });
+const pt = M.deposit({ kind: 'payout', principal: 2e7, rate: st, months: 24, nhi: NHI });
 is('tiers, payout: the payment follows the rate', pt.rows[11].interest === Math.round(2e7 * 0.01 / 12)
    && pt.rows[12].interest === Math.round(2e7 * 0.02 / 12));
-near('tiers, payout: the premium only once a payment reaches 2 萬', pt.cut, 12 * M.premium(Math.round(2e7 * 0.02 / 12)), 0);
+near('tiers, payout: the premium only once a payment reaches 2 萬', pt.cut, 12 * prem(Math.round(2e7 * 0.02 / 12)), 0);
 near('tiers, payout: each is the first payment', pt.each, Math.round(2e7 * 0.01 / 12), 0);
-const et = M.earlyClose({ kind: 'lump', principal: 1e6, monthly: 0, rate: st, months: 36, mode: 'month', withPremium: false });
+const et = M.earlyClose({ kind: 'lump', principal: 1e6, monthly: 0, rate: st, months: 36, mode: 'month', nhi: null }, EARLY);
 near('tiers, earlyClose: 80% of each rate', et[23], 1e6 * (1 + 0.008 / 12) ** 12 * (1 + 0.016 / 12) ** 12);
 near('earlyClose, payout: maturity returns the principal', ecp[23], 1e6, 0);
 
@@ -242,6 +247,19 @@ near('drawdown: and again after 24', dr[24].draw, 30000 * 1.02 ** 2, 1e-6);
 const dRaise = M.maxDraw(dP, 0.03, 0.02, dn);
 is(`maxDraw with a raise (${dRaise}): lasts, one more does not`,
    M.drawdown(dP, dRaise, 0.03, 0.02).length >= dn && M.drawdown(dP, dRaise + 1, 0.03, 0.02).length <= dn);
+
+// ---- rules: rules.json (which the app fetches from GitHub) and the built-in copy ----
+const rulesFile = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'rules.json'), 'utf8'));
+is('rules.json is valid', !!M.checkRules(rulesFile));
+is('the built-in rules are valid', !!M.checkRules(M.BUILTIN_RULES));
+const B = M.BUILTIN_RULES, R0 = M.checkRules({ ...B, nhiRate: 2.11, taxRates: [40, 5, 12, 12], earlyRate: 80 });
+is('checkRules: % to fractions, brackets sorted and unique',
+   R0.nhi.rate === 0.0211 && R0.taxRates.join() === '0.05,0.12,0.4' && R0.early === 0.8 && R0.nhi.from === B.nhiFrom);
+const wrong = [null, 'x', { ...B, schema: 2 }, { ...B, updated: '2026/12/12' }, { ...B, nhiRate: '2.11' }, { ...B, nhiFrom: 0 },
+               { ...B, taxRates: [] }, { ...B, taxRates: [5, 120] }, { ...B, earlyRate: undefined }];
+is('checkRules: rejects a wrong schema, date, type or range', wrong.every(j => M.checkRules(j) === null));
+const canon = o => JSON.stringify(o, Object.keys(o).sort());
+if (canon(rulesFile) !== canon(B)) console.log('note: BUILTIN_RULES in src/ui.html differs from rules.json: copy it over before the next release');
 
 // ---- helpers ----
 is('group: 30 months by 12 -> 12,12,6', M.group(Array(30).fill(0), 12).map(g => g.length).join() === '12,12,6');
