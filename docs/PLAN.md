@@ -17,7 +17,7 @@
   - The effective annual rate (quarterly, monthly, daily or hourly compounding).
   - With a target: the monthly deposit (零存整付) or deposit (整存整付) that reaches it, the yearly rate the current plan needs (rounded up to 0.001%), and how long the current plan takes. For 存本取息 the target is a monthly payment: it shows the deposit and the rate needed. All of these count after the premium; where the premium starts, the search takes the smallest amount that still reaches the target.
   - With inflation above 0: what the maturity amount (or, for 存本取息, the principal) is worth in today's money, and the real annual rate.
-  - The premium deducted, if any.
+  - The premium deducted, if any, and how to avoid it: split the deposit into k equal certificates (零存整付: k accounts each taking 1/k of the principal and the monthly deposit), with k the fewest that keep every interest payment under 2 萬. It saves the whole premium.
   - A note when interest paid in one year passes the 270,000 元 儲蓄投資特別扣除額.
 - Comparison beside the chart: interest under every compounding mode, plus 存本取息 for a single deposit, with the difference from the current choice. Clicking a row switches to it.
 - The line chart has two lines: total deposited and total value (for 存本取息, the principal and the principal plus interest received). The gap between them is the interest. It has one point per year end, or per month end when the term is 24 months or less. The table can show each year or each month.
@@ -59,7 +59,7 @@
 ## Roadmap (2026-12-12): make it calculate everything
 Done in this order, one commit each:
 1. [x] Savings target as interest: the target can be the amount back at maturity or the interest alone; also the yearly rate that reaches the target.
-2. [ ] Split deposits to avoid the premium: how many certificates keep each payment under 2 萬, and what that saves.
+2. [x] Split deposits to avoid the premium: how many certificates keep each payment under 2 萬, and what that saves.
 3. [ ] Income tax at a chosen bracket on interest above the 27 萬 deduction.
 4. [ ] Early termination: a table column with what comes back if the deposit is closed at that row (80% of the rate).
 5. [ ] Savings rate changes ("from year N, rate R"), like the loan's.

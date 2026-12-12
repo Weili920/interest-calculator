@@ -4,7 +4,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui.html'), 'utf8');
 const code = html.split('// ---------- math (pure: no DOM) ----------')[1].split('// ---------- page ----------')[0];
 const M = new Function(code + '; return { savings, payout, deposit, premium, monthsToReach, loan, maxLoan, firstTrue,'
-  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate };')();
+  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount };')();
 
 let fails = 0;
 const near = (name, got, want, tol = 0.01) => {
@@ -168,6 +168,18 @@ is('leastRate: null past 100%', M.leastRate(5e6, viaR) === null);
 const viaRp = rr => M.toward({ ...lump1, rate: rr }, 'interest');
 const needP = M.leastRate(20000, viaRp);
 is(`leastRate past the premium (${needP}): reaches 2 萬 after it`, viaRp(needP)[1] >= 20000 && viaRp(needP - 2e-5)[1] < 20000);
+
+// ---- splitting to stay under the premium ----
+const splitIn = (name, o) => {
+  const goal = o.kind === 'payout' ? 'payout' : 'interest', k = M.splitCount(o);
+  const gross = kk => Math.round(M.toward({ ...o, principal: o.principal / kk, monthly: o.monthly / kk }, goal)[0]);
+  is(`splitCount, ${name}: ${k} (${gross(k)} each, ${k > 1 ? gross(k - 1) : '-'} with one fewer)`,
+     gross(k) < 20000 && (k === 1 || gross(k - 1) >= 20000));
+};
+splitIn('lump 100 萬, 10 years', { ...base, kind: 'lump', withPremium: true });
+splitIn('lump 100 萬, 1 year (under 2 萬 already)', { ...lump1 });
+splitIn('regular 100 萬 + 1 萬 a month, 10 years', { ...base, kind: 'regular', monthly: 10000, withPremium: true });
+splitIn('payout 2,000 萬', { kind: 'payout', principal: 2e7, monthly: 0, rate: 0.017, months: 12, withPremium: true });
 
 // ---- helpers ----
 is('group: 30 months by 12 -> 12,12,6', M.group(Array(30).fill(0), 12).map(g => g.length).join() === '12,12,6');

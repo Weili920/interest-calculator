@@ -428,8 +428,8 @@ function effectiveRate(rate, mode) {
 
 // 二代健保補充保費 on one interest payment: 2.11% once a single payment reaches 2 萬元, on at most
 // 1,000 萬元 of it, rounded to 元.
-const PREMIUM_RATE = 0.0211;
-const premium = interest => interest >= 20000 ? Math.round(Math.min(interest, 1e7) * PREMIUM_RATE) : 0;
+const PREMIUM_RATE = 0.0211, PREMIUM_FROM = 20000;
+const premium = interest => interest >= PREMIUM_FROM ? Math.round(Math.min(interest, 1e7) * PREMIUM_RATE) : 0;
 
 // A deposit as the saver sees it. `kind` is 'regular' (零存整付: `principal` plus `monthly`), 'lump'
 // (整存整付: `principal` only) or 'payout' (存本取息). Regular and lump pay all their interest at
@@ -454,6 +454,17 @@ function toward(o, goal) {
   if (o.kind === 'payout') return [d.interest / o.months, d.each];
   const gross = goal === 'interest' ? d.interest : d.paid + d.interest;
   return [gross, gross - d.cut];
+}
+
+// Into how many equal deposits `o` has to be split so that no single interest payment reaches
+// PREMIUM_FROM, where the premium starts; 1 if none does already.
+function splitCount(o) {
+  const goal = o.kind === 'payout' ? 'payout' : 'interest';
+  const reaches = k => Math.round(toward({ ...o, principal: o.principal / k, monthly: o.monthly / k }, goal)[0]) >= PREMIUM_FROM;
+  if (!reaches(1)) return 1;
+  let k = Math.floor(toward(o, goal)[0] / PREMIUM_FROM) + 1;
+  while (reaches(k)) k++;
+  return k;
 }
 
 // How many months a regular or lump deposit takes until what it brings toward `goal` reaches
@@ -741,8 +752,13 @@ function calcSave() {
                         : `通膨 ${plain(infl)}% 下，到期金額約值今天的 <b>${money(d.value / shrink)} 元</b>`);
     if (isPayout || mode !== 'simple') facts.push(`實質年利率 <b>${pct((1 + eff) / (1 + infl / 100) - 1, 2)}</b>`);
   }
-  if (d.cut) facts.push(isPayout ? `每月領息達 2 萬元，每次扣補充保費 <b>${money(d.cut / months)} 元</b>`
-                                 : `到期利息達 2 萬元，扣補充保費 <b>${money(d.cut)} 元</b>`);
+  if (d.cut) {
+    facts.push(isPayout ? `每月領息達 2 萬元，每次扣補充保費 <b>${money(d.cut / months)} 元</b>`
+                        : `到期利息達 2 萬元，扣補充保費 <b>${money(d.cut)} 元</b>`);
+    const k = splitCount(o);
+    facts.push(kind === 'regular' ? `分成 ${k} 個帳戶各存 1/${k}，利息都不到 2 萬，可省 <b>${money(d.cut)} 元</b>`
+      : `拆成 ${k} 張各 ${amt(P / k)} 的定存單，${isPayout ? '每月' : ''}利息都不到 2 萬，可省 <b>${money(d.cut)} 元</b>`);
+  }
   if (isPayout ? d.interest / months * 12 > 270000 : d.interest > 270000) {
     facts.push(isPayout ? '每年利息超過 27 萬元免稅額，超過的部分要併入綜合所得'
                         : '利息在到期那年一次入帳，超過 27 萬元免稅額的部分要併入綜合所得');
