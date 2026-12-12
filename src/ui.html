@@ -265,6 +265,11 @@
         <div class="input"><input id="s-infl" data-step="0.1" value="2"><span class="unit">%</span></div>
       </div>
     </div>
+    <div class="field empty">
+      <span class="label">分段利率<span class="aside"></span></span>
+      <div class="list" id="s-tiers"></div>
+      <button class="add" data-add="s-tiers">＋ 分段利率</button>
+    </div>
     <div class="field">
       <label class="label" for="s-term">存款期間<span class="aside"></span></label>
       <div class="row">
@@ -398,17 +403,18 @@
 // credited (compounded) every CREDIT_EVERY[mode] months; simple interest is only paid out at the
 // end, so it always earns on the deposits alone. Daily and hourly compounding grow the balance each
 // month by a twelfth of a year's worth of periods (365 days, 8,760 hours). `value` includes interest
-// accrued but not yet credited.
+// accrued but not yet credited. `rates` is as for tiersOf().
 const CREDIT_EVERY = { simple: Infinity, year: 12, quarter: 3, month: 1 };
 const PERIODS_PER_YEAR = { day: 365, hour: 365 * 24 };
-function savings(principal, monthly, rate, months, mode) {
-  const n = PERIODS_PER_YEAR[mode], rows = [], growth = n ? (1 + rate / n) ** (n / 12) - 1 : 0;
+function savings(principal, monthly, rates, months, mode) {
+  const n = PERIODS_PER_YEAR[mode], rows = [], rateAt = rateByMonth(rates);
   let bal = principal, accrued = 0, paid = principal, prev = principal;
   for (let m = 1; m <= months; m++) {
+    const rate = rateAt(m);
     bal += monthly;
     paid += monthly;
     if (n) {
-      bal += bal * growth;
+      bal += bal * ((1 + rate / n) ** (n / 12) - 1);
     } else {
       accrued += bal * rate / 12;
       if (m % CREDIT_EVERY[mode] === 0) { bal += accrued; accrued = 0; }
@@ -420,11 +426,31 @@ function savings(principal, monthly, rate, months, mode) {
   return rows;
 }
 
-// 存本取息: the principal stays put and each month's interest, principal × rate ÷ 12 rounded to 元,
-// is paid out. `value` is the principal plus all the interest paid so far.
-function payout(principal, rate, months) {
-  const each = Math.round(principal * rate / 12), rows = [];
-  for (let m = 1; m <= months; m++) rows.push({ paid: principal, interest: each, value: principal + each * m });
+// A yearly rate, or rate changes [{ from: month, rate }] sorted by month with the first from month 1,
+// as the list of changes.
+const tiersOf = rates => typeof rates === 'number' ? [{ from: 1, rate: rates }] : rates;
+const scaleRates = (rates, f) => tiersOf(rates).map(t => ({ ...t, rate: t.rate * f }));
+
+// The rate in force in month m (from 1), for m that only go up.
+function rateByMonth(rates) {
+  const tiers = tiersOf(rates);
+  let t = 0;
+  return m => {
+    while (t + 1 < tiers.length && tiers[t + 1].from <= m) t++;
+    return tiers[t].rate;
+  };
+}
+
+// 存本取息: the principal stays put and each month's interest, principal × that month's rate ÷ 12
+// rounded to 元, is paid out. `value` is the principal plus all the interest paid so far.
+function payout(principal, rates, months) {
+  const rows = [], rateAt = rateByMonth(rates);
+  let got = 0;
+  for (let m = 1; m <= months; m++) {
+    const each = Math.round(principal * rateAt(m) / 12);
+    got += each;
+    rows.push({ paid: principal, interest: each, value: principal + got });
+  }
   return rows;
 }
 
@@ -440,25 +466,30 @@ const premium = interest => interest >= PREMIUM_FROM ? Math.round(Math.min(inter
 
 // A deposit as the saver sees it. `kind` is 'regular' (零存整付: `principal` plus `monthly`), 'lump'
 // (整存整付: `principal` only) or 'payout' (存本取息). Regular and lump pay all their interest at
-// maturity, payout each month; with `withPremium` every payment loses its 二代健保 premium.
+// maturity, payout each month; with `withPremium` every payment loses its 二代健保 premium. `rate`
+// is a yearly rate or rate changes, as for tiersOf().
 // Returns the monthly rows, what went in (paid), the interest before the premium, the premium
-// (cut), and what comes back in all (value). Payout also gives each month's payment after it (each).
+// (cut), and what comes back in all (value). Payout also gives the first month's payment after it (each).
 function deposit({ kind, principal, monthly, rate, months, mode, withPremium }) {
   if (kind === 'payout') {
-    const rows = payout(principal, rate, months), gross = Math.round(principal * rate / 12);
-    const each = gross - (withPremium ? premium(gross) : 0);
-    return { rows, paid: principal, interest: gross * months, cut: (gross - each) * months, value: principal + each * months, each };
+    const rows = payout(principal, rate, months), interest = sum(rows, 'interest'), first = rows[0].interest;
+    const cut = withPremium ? rows.reduce((s, r) => s + premium(r.interest), 0) : 0;
+    return { rows, paid: principal, interest, cut, value: principal + interest - cut, each: first - (withPremium ? premium(first) : 0) };
   }
   const rows = savings(principal, kind === 'lump' ? 0 : monthly, rate, months, mode), end = rows[rows.length - 1];
   const interest = end.value - end.paid, cut = withPremium ? premium(Math.round(interest)) : 0;
   return { rows, paid: end.paid, interest, cut, value: end.value - cut };
 }
 
-// What a deposit brings toward a target, as [before, after] the premium: each month's payment
-// (payout), or at maturity what comes back (goal 'value') or the interest alone ('interest').
+// What a deposit brings toward a target, as [before, after] the premium: the smallest monthly payment
+// (payout, whose rate may change), or at maturity what comes back (goal 'value') or the interest
+// alone ('interest').
 function toward(o, goal) {
   const d = deposit(o);
-  if (o.kind === 'payout') return [d.interest / o.months, d.each];
+  if (o.kind === 'payout') {
+    const pays = d.rows.map(r => r.interest);
+    return [Math.min(...pays), Math.min(...pays.map(g => g - (o.withPremium ? premium(g) : 0)))];
+  }
   const gross = goal === 'interest' ? d.interest : d.paid + d.interest;
   return [gross, gross - d.cut];
 }
@@ -469,11 +500,16 @@ function toward(o, goal) {
 // maturity, which pays in full.
 const EARLY_RATE = 0.8;
 function earlyClose(o) {
+  const cut = scaleRates(o.rate, EARLY_RATE);
   if (o.kind === 'payout') {
-    const over = Math.round(o.principal * o.rate / 12) - o.principal * o.rate * EARLY_RATE / 12;
-    return Array.from({ length: o.months }, (_, k) => k + 1 < o.months ? o.principal - over * (k + 1) : o.principal);
+    const full = payout(o.principal, o.rate, o.months), less = payout(o.principal, cut, o.months);
+    let over = 0;
+    return full.map((r, k) => {
+      over += r.interest - less[k].interest;
+      return k + 1 < o.months ? o.principal - over : o.principal;
+    });
   }
-  const rows = savings(o.principal, o.kind === 'lump' ? 0 : o.monthly, o.rate * EARLY_RATE, o.months, o.mode);
+  const rows = savings(o.principal, o.kind === 'lump' ? 0 : o.monthly, cut, o.months, o.mode);
   const out = rows.map(r => r.value - (o.withPremium ? premium(Math.round(r.value - r.paid)) : 0));
   out[out.length - 1] = deposit(o).value;
   return out;
@@ -491,11 +527,13 @@ function incomeTax(d, kind, bracket) {
 // Into how many equal deposits `o` has to be split so that no single interest payment reaches
 // PREMIUM_FROM, where the premium starts; 1 if none does already.
 function splitCount(o) {
-  const goal = o.kind === 'payout' ? 'payout' : 'interest';
-  const reaches = k => Math.round(toward({ ...o, principal: o.principal / k, monthly: o.monthly / k }, goal)[0]) >= PREMIUM_FROM;
-  if (!reaches(1)) return 1;
-  let k = Math.floor(toward(o, goal)[0] / PREMIUM_FROM) + 1;
-  while (reaches(k)) k++;
+  const biggest = k => {  // the largest single interest payment of one of k equal parts
+    const d = deposit({ ...o, principal: o.principal / k, monthly: o.monthly / k });
+    return o.kind === 'payout' ? Math.max(...d.rows.map(r => r.interest)) : Math.round(d.interest);
+  };
+  if (biggest(1) < PREMIUM_FROM) return 1;
+  let k = Math.floor(biggest(1) / PREMIUM_FROM) + 1;
+  while (biggest(k) >= PREMIUM_FROM) k++;
   return k;
 }
 
@@ -533,16 +571,14 @@ function leastRate(target, f) {
 }
 
 // Loan, one row per month, in whole 元 as banks do: each month's interest is the remaining principal
-// × that month's rate / 12, rounded. `rates` is the yearly rate, or [{ from: month, rate }] sorted by
-// month, the first from month 1. The first `grace` months pay interest only; the rest repay the
+// × that month's rate / 12, rounded. `rates` is as for tiersOf(). The first `grace` months pay interest only; the rest repay the
 // principal by equal payments ('equal') or equal principal ('principal'), worked out again from
 // what is left whenever the rate changes. `prepays` [{ at: month, amount }] are paid right after that
 // month's payment; then 'shorten' keeps the payment and ends sooner, 'lower' keeps the end and lowers
 // the payment (in the grace period the payment isn't set yet, so it comes out lower either way).
 // The last month clears whatever rounding left; the rows stop once the loan is repaid.
 function loan(amount, rates, months, grace, method, prepays = [], after = 'shorten') {
-  const tiers = typeof rates === 'number' ? [{ from: 1, rate: rates }] : rates;
-  const extraAt = {};
+  const tiers = tiersOf(rates), extraAt = {};
   for (const p of prepays) extraAt[p.at] = (extraAt[p.at] || 0) + p.amount;
   const rows = [];
   let bal = amount, end = months, t = 0, r = tiers[0].rate / 12, pay = 0, part = 0, set = false;
@@ -663,11 +699,13 @@ function readOptional(id, ok, err) {
 
 // Lists of rows the user adds. Each row is a few inputs; `fresh` gives a new row's values from the
 // last row's (or none).
+const tierList = rateId => ({
+  max: 5, cells: [{ pre: '第', unit: '年起', step: 1 }, { unit: '%', step: 0.05 }],
+  fresh: last => [last ? plain((num(last[0]) || 1) + 2) : '3', last ? last[1] : $(rateId).value],
+});
 const LISTS = {
-  'l-tiers': {
-    max: 5, cells: [{ pre: '第', unit: '年起', step: 1 }, { unit: '%', step: 0.05 }],
-    fresh: last => [last ? plain((num(last[0]) || 1) + 2) : '3', last ? last[1] : $('l-rate').value],
-  },
+  's-tiers': tierList('s-rate'),
+  'l-tiers': tierList('l-rate'),
   'l-prepays': {
     max: 5, wide: true, cells: [{ pre: '第', unit: '年底', step: 1 }, { unit: '元', step: 100000, kind: 'money' }],
     fresh: last => [last ? plain((num(last[0]) || 0) + 5) : '5', last ? last[1] : '1,000,000'],
@@ -706,13 +744,14 @@ function readList(id, check) {
   return { rows, err };
 }
 
-function readTiers(n) {
+// Rate changes within `n` months; `span` names that time in the error.
+function readTiers(id, n, span) {
   const from = y => Math.round((y - 1) * 12) + 1;
-  const { rows, err } = readList('l-tiers', ([y, r]) => [
-    Number.isFinite(y) && from(y) >= 2 && from(y) <= n ? '' : '年份超出貸款期間',
+  const { rows, err } = readList(id, ([y, r]) => [
+    Number.isFinite(y) && from(y) >= 2 && from(y) <= n ? '' : `年份超出${span}`,
     Number.isFinite(r) && r <= 100 ? '' : '利率請輸入 0–100',
   ]);
-  setField($('l-tiers'), err);
+  setField($(id), err);
   return err ? null : rows.map(([y, r]) => ({ from: from(y), rate: r / 100, pct: r })).sort((a, b) => a.from - b.from);
 }
 
@@ -768,28 +807,42 @@ function calcSave() {
   }
 
   const months = unit === 'y' ? Math.round(term * 12) : term;
-  const o = { kind, principal: P, monthly: C, rate: rate / 100, months, mode, withPremium: $('s-premium').checked };
+  const tiers = readTiers('s-tiers', months, '存款期間');
+  if (!tiers) return null;
+  const fixed = !tiers.length;  // one rate throughout
+  const o = { kind, principal: P, monthly: C, rate: fixed ? rate / 100 : [{ from: 1, rate: rate / 100 }, ...tiers],
+              months, mode, withPremium: $('s-premium').checked };
   const d = deposit(o), interest = d.value - d.paid, isPayout = kind === 'payout';
   const line = [KIND_NAMES[kind], unit === 'y' ? `${plain(term)} 年` : `${term} 個月`];
   if (!isPayout) line.push(MODE_NAMES[mode]);
-  line.push(`年利率 ${plain(rate)}%`);
+  line.push(`年利率 ${[rate, ...tiers.map(t => t.pct)].map(plain).join('→')}%`);
 
   const facts = [];
   const eff = isPayout ? rate / 100 : effectiveRate(rate / 100, mode);
-  if (!isPayout && mode !== 'simple' && mode !== 'year') facts.push(`有效年利率 <b>${pct(eff, 3)}</b>`);
+  if (fixed && !isPayout && mode !== 'simple' && mode !== 'year') facts.push(`有效年利率 <b>${pct(eff, 3)}</b>`);
+  if (isPayout && !fixed) {  // the payment moves with the rate
+    const rows = d.rows, after = g => g - (o.withPremium ? premium(g) : 0);
+    for (let k = 1, shown = 0; k < rows.length && shown < 4; k++) {
+      if (rows[k].interest !== rows[k - 1].interest) {
+        facts.push(`${k % 12 ? `第 ${k + 1} 個月` : `第 ${k / 12 + 1} 年`}起每月領 <b>${money(after(rows[k].interest))} 元</b>`);
+        shown++;
+      }
+    }
+  }
   if (target != null) facts.push(...targetFacts(o, target, goal));
   if (infl > 0) {
     const shrink = (1 + infl / 100) ** (months / 12);
     facts.push(isPayout ? `通膨 ${plain(infl)}% 下，到期領回的本金約值今天的 <b>${money(P / shrink)} 元</b>`
                         : `通膨 ${plain(infl)}% 下，到期金額約值今天的 <b>${money(d.value / shrink)} 元</b>`);
-    if (isPayout || mode !== 'simple') facts.push(`實質年利率 <b>${pct((1 + eff) / (1 + infl / 100) - 1, 2)}</b>`);
+    if (fixed && (isPayout || mode !== 'simple')) facts.push(`實質年利率 <b>${pct((1 + eff) / (1 + infl / 100) - 1, 2)}</b>`);
   }
   if (d.cut) {
-    facts.push(isPayout ? `每月領息達 2 萬元，每次扣補充保費 <b>${money(d.cut / months)} 元</b>`
-                        : `到期利息達 2 萬元，扣補充保費 <b>${money(d.cut)} 元</b>`);
+    facts.push(!isPayout ? `到期利息達 2 萬元，扣補充保費 <b>${money(d.cut)} 元</b>`
+      : fixed ? `每月領息達 2 萬元，每次扣補充保費 <b>${money(d.cut / months)} 元</b>`
+      : `領息達 2 萬元的月份扣補充保費，共 <b>${money(d.cut)} 元</b>`);
     const k = splitCount(o);
     facts.push(kind === 'regular' ? `分成 ${k} 個帳戶各存 1/${k}，利息都不到 2 萬，可省 <b>${money(d.cut)} 元</b>`
-      : `拆成 ${k} 張各 ${amt(P / k)} 的定存單，${isPayout ? '每月' : ''}利息都不到 2 萬，可省 <b>${money(d.cut)} 元</b>`);
+      : `拆成 ${k} 張各 ${amt(P / k)}的定存單，${isPayout ? '每月' : ''}利息都不到 2 萬，可省 <b>${money(d.cut)} 元</b>`);
   }
   const bracket = +pick('s-tax') / 100;
   if (bracket) {
@@ -844,7 +897,7 @@ function targetFacts(o, target, goal) {
   const by = key => x => toward({ ...o, [key]: x }, goal);
   if (goal === 'payout') {
     const P = leastAmount(target, most, by('principal'));
-    out.push(P > most ? `利率太低，領不到每月 ${text}` : `每月要領 ${text}：需存入 <b>${amt(P)}</b>`);
+    out.push(P > most ? `利率太低，領不到每月 ${text}` : `每月都要領到 ${text}：需存入 <b>${amt(P)}</b>`);
   } else {
     // a deposit as big as the target always comes back with it; interest has no such bound
     const hi = goal === 'value' ? Math.ceil(target) : most, what = goal === 'value' ? `要存到 ${text}` : `要拿 ${text}利息`;
@@ -853,7 +906,7 @@ function targetFacts(o, target, goal) {
       : o.kind === 'lump' ? `${what}：需存入 <b>${amt(x)}</b>`
       : x ? `${what}：每月需存 <b>${money(x)} 元</b>` : `不必每月存，本金就${goal === 'value' ? '能存到' : '能有利息'} ${text}`);
   }
-  const r = leastRate(target, by('rate'));
+  const r = Array.isArray(o.rate) ? 0 : leastRate(target, by('rate'));  // one rate to solve for only
   if (r !== 0) out.push(r == null ? '照目前存法，年利率 100% 也達不到目標' : `照目前存法，年利率要 <b>${pct(r, 3)}</b> 才達標`);
   if (goal !== 'payout') {
     const m = monthsToReach(o, target, goal);
@@ -895,7 +948,7 @@ function calcLoan() {
   setField($('l-years'), '', `共 ${n} 期`);
   if (g >= n) { setField($('l-grace'), '要比貸款年限短'); return null; }
   setField($('l-grace'), '', g ? `前 ${g} 期只繳息` : '');
-  const tiers = readTiers(n), prepays = readPrepays(n);
+  const tiers = readTiers('l-tiers', n, '貸款期間'), prepays = readPrepays(n);
   if (!tiers || !prepays) return null;
 
   const rates = [{ from: 1, rate: rate / 100 }, ...tiers];

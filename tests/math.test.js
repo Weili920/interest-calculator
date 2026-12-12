@@ -197,7 +197,23 @@ near('earlyClose, lump: after 5 years, 80% of the rate', ec[59], 1e6 * (1 + i * 
 near('earlyClose, lump: maturity pays in full', ec[119], 1e6 * (1 + i) ** 120);
 const ecp = M.earlyClose({ kind: 'payout', principal: 1e6, monthly: 0, rate: 0.017, months: 24 });
 near('earlyClose, payout: 20% of a year of interest comes back off the principal', ecp[11],
-     1e6 - 12 * (Math.round(1e6 * 0.017 / 12) - 1e6 * 0.017 * 0.8 / 12));
+     1e6 - 12 * (Math.round(1e6 * 0.017 / 12) - Math.round(1e6 * 0.017 * 0.8 / 12)), 0);
+
+// ---- savings with rate changes ----
+const st = [{ from: 1, rate: 0.01 }, { from: 13, rate: 0.02 }];
+near('tiers, lump: a year at 1% then a year at 2%', end(M.savings(1e6, 0, st, 24, 'month')).value,
+     1e6 * (1 + 0.01 / 12) ** 12 * (1 + 0.02 / 12) ** 12);
+near('tiers, daily: a year at 1% then a year at 2%', end(M.savings(1e6, 0, st, 24, 'day')).value,
+     1e6 * (1 + 0.01 / 365) ** 365 * (1 + 0.02 / 365) ** 365);
+near('tiers, one tier is the same as the rate', end(M.savings(1e6, 1e4, [{ from: 1, rate: r }], 60, 'quarter')).value,
+     end(M.savings(1e6, 1e4, r, 60, 'quarter')).value, 1e-6);
+const pt = M.deposit({ kind: 'payout', principal: 2e7, rate: st, months: 24, withPremium: true });
+is('tiers, payout: the payment follows the rate', pt.rows[11].interest === Math.round(2e7 * 0.01 / 12)
+   && pt.rows[12].interest === Math.round(2e7 * 0.02 / 12));
+near('tiers, payout: the premium only once a payment reaches 2 萬', pt.cut, 12 * M.premium(Math.round(2e7 * 0.02 / 12)), 0);
+near('tiers, payout: each is the first payment', pt.each, Math.round(2e7 * 0.01 / 12), 0);
+const et = M.earlyClose({ kind: 'lump', principal: 1e6, monthly: 0, rate: st, months: 36, mode: 'month', withPremium: false });
+near('tiers, earlyClose: 80% of each rate', et[23], 1e6 * (1 + 0.008 / 12) ** 12 * (1 + 0.016 / 12) ** 12);
 near('earlyClose, payout: maturity returns the principal', ecp[23], 1e6, 0);
 
 // ---- helpers ----
