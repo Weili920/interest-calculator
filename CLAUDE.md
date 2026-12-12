@@ -20,7 +20,8 @@ Windows 桌面利息計算器：C++ Win32 視窗 + WebView2，介面寫在 HTML�
 
 ## 建置與驗證
 - 建置：`powershell -ExecutionPolicy Bypass -File build.ps1` → `out\interest-calculator.exe`（約 300 KB）。改 `ui.html` 也要重建；exe 開著時會連結失敗（LNK1104），先關掉
-- 計算：`node tests/math.test.js`
+- 計算：`node tests/math.test.js`。GitHub（`Weili920/interest-calculator`）每次 push 也會跑
+- 發新版：`BUILTIN_RULES` 先同步 `rules.json` → 改 `res/app.rc` 的版本號 → 建置 → `gh release create vX.Y.Z out/interest-calculator.exe`
 - 看介面不必開 exe：用 headless Edge 截 `src/ui.html`（`msedge --headless=new --force-device-scale-factor=1 --window-size=1120,760 --screenshot=<png> <file url>`）
   - 截圖常停在動畫中途 → 在副本注入 `*{animation:none!important;transition:none!important}`
   - setTimeout 驅動的操作常趕不上截圖；首次 ResizeObserver 會重畫圖表、收掉提示框 → 要模擬滑鼠，就在之後註冊的 ResizeObserver 回呼裡觸發
