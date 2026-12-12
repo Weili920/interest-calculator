@@ -1,25 +1,57 @@
 # Interest Calculator — plan
 
-## v0.1 (2026-12-12)
+## v0.2 (2026-12-12)
 
 ### Savings (存款)
-- Inputs: initial principal, monthly deposit, annual rate, term in years or months (switching the unit converts the value), compounding: simple / yearly / quarterly / monthly / daily.
-- Rules: every deposit goes in at the start of its month, the initial amount together with the first monthly one (like a bank's 零存整付). Interest accrues monthly on the credited balance and is credited at the chosen frequency; any interest still uncredited is paid at maturity. Simple interest earns on the deposits only. Daily compounding grows the balance by 365/12 days each month. Amounts are rounded to 元 only for display.
-- Shows: maturity value, total deposited, interest earned, total return. For quarterly, monthly and daily compounding it also shows the effective annual rate. The chart shows principal and interest stacked at each year end, or each month end when the term is 24 months or less. The table can show each year or each month.
+- Three kinds:
+  - 零存整付: initial principal plus a monthly deposit.
+  - 整存整付: one deposit.
+  - 存本取息: one deposit whose interest is paid out every month.
+- Inputs: principal, monthly deposit (零存整付 only), annual rate, inflation rate, term in years or months (switching the unit converts the value), compounding (not for 存本取息): simple / yearly / quarterly / monthly / daily, an optional target, and whether to deduct the 二代健保 premium (on by default).
+- Rules: every deposit goes in at the start of its month, the initial amount together with the first monthly one. Interest accrues monthly on the credited balance and is credited at the chosen frequency; any interest still uncredited is paid at maturity. Simple interest earns on the deposits only. Daily compounding grows the balance by 365/12 days each month. 存本取息 pays principal × rate ÷ 12, rounded to 元, each month. Other amounts are rounded to 元 only for display.
+- 二代健保 premium: 零存整付 and 整存整付 pay all their interest at maturity in one payment, 存本取息 one payment a month. A payment of at least 20,000 元 loses 2.11% of itself (counting at most 1,000 萬元), rounded to 元. The rate lives in `PREMIUM_RATE`.
+- Shows:
+  - 零存整付 and 整存整付: what comes back at maturity (after the premium), total deposited, interest, total return.
+  - 存本取息: the monthly payment, the principal, yearly interest, total interest.
+- Facts under the summary:
+  - The effective annual rate (quarterly, monthly or daily compounding).
+  - With a target: the monthly deposit (零存整付) or deposit (整存整付) that reaches it, and how long the current plan takes. For 存本取息 the target is a monthly payment, and it shows the deposit needed.
+  - With inflation above 0: what the maturity amount (or, for 存本取息, the principal) is worth in today's money, and the real annual rate.
+  - The premium deducted, if any.
+  - A note when interest paid in one year passes the 270,000 元 儲蓄投資特別扣除額.
+- Comparison beside the chart: interest under every compounding mode, plus 存本取息 for a single deposit, with the difference from the current choice. Clicking a row switches to it.
+- The chart shows principal and interest stacked at each year end, or each month end when the term is 24 months or less. The table can show each year or each month.
 
 ### Loan (貸款)
-- Inputs: amount, annual rate, term in years, grace period in years, repayment method: equal payments (本息平均攤還) or equal principal (本金平均攤還).
-- Rules: each month's interest = remaining principal × rate ÷ 12, rounded to 元. During the grace period only interest is paid. Equal payments: the payment is rounded to 元, and the last month clears what rounding left. Equal principal: principal per month = amount ÷ months after the grace period, rounded.
-- Shows: the monthly payment (equal payments) or the first payment (equal principal), counted after any grace period, plus total interest and total repaid. The third figure depends on the case: the interest share (equal payments, no grace period), the payment during the grace period (equal payments with a grace period), or the last payment (equal principal). The chart shows principal and interest paid each year, or each month for terms of 24 months or less. The table can show each year or each month.
+- Two ways in:
+  - Known amount: shows the payment.
+  - Known monthly budget: shows the most that can be borrowed, so that no month's payment passes the budget. The last month is not counted, since it only clears rounding.
+- Inputs: amount or budget, annual rate, rate changes (up to 5: "from year N, rate R"), term in years, grace period in years, repayment method: equal payments (本息平均攤還) or equal principal (本金平均攤還), and prepayments (up to 5: "at the end of year N, amount A") with what happens after them: shorten the term (keep the payment) or lower the payment (keep the term).
+- Rules: each month's interest = remaining principal × that month's rate ÷ 12, rounded to 元. During the grace period only interest is paid. When the grace period ends, the rate changes, or a prepayment lowers the payment, the payment is worked out again from the remaining principal and months. A prepayment in the grace period always lowers the later payment, since none is set yet. Equal payments: the payment is rounded to 元, and the last month clears what rounding left. Equal principal: principal per month = what is left ÷ the months left, rounded.
+- Shows:
+  - Known amount: the payment (equal payments) or the first payment (equal principal), counted after any grace period, plus total interest and total repaid. The third figure is the interest share (equal payments, no grace period), the payment during the grace period (equal payments with a grace period), or the last payment (equal principal).
+  - Known budget: the amount, the payment, total interest, total repaid.
+- Facts under the summary:
+  - How much the payment drops each month (equal principal).
+  - Each later payment change (equal payments with rate changes or prepayments).
+  - With prepayments: the interest saved, and how much sooner the loan ends.
+- Comparison beside the chart: both methods' first payment and total interest, with how much less interest equal principal costs. Clicking a row switches the method.
+- The chart shows principal and interest paid each year, or each month for loans of 24 months or less. Prepayments show in the tooltip and as their own table column.
+
+### Both tabs
+- Pin to compare: 釘選比較 keeps the current result as a baseline. The summary then shows how far each figure is from it, green when better and red when worse, until it is cleared with 取消比較. There is one baseline per tab.
+- 複製 copies the table, as shown (each year or each month), as tab-separated text that pastes into Excel. 匯出 CSV saves it as UTF-8 CSV with a BOM, so Excel reads the Chinese; the app asks where to save it. Numbers go out without thousands separators.
+- 恢復預設值 resets the current tab's inputs. It keeps the pinned baseline.
+- Everything is remembered between launches: inputs, tabs, choices, rows, the pinned baselines, and the window's position and size (maximized too). It lives in `%LOCALAPPDATA%\InterestCalculator\state.json` and `window.bin`; deleting them starts fresh.
 
 ### Input
 - Accepts commas, full-width digits, a 萬/億 suffix, and % in rates. Leaving a field tidies it (100萬 → 1,000,000). ↑/↓ change the value by one step, Shift by 10 steps. Focusing a field selects its text.
-- A wrong field turns red and shows what is wrong; the results show — until it is fixed.
+- A wrong field turns red and shows what is wrong; the results show — until it is fixed. In the rate-change and prepayment rows, the wrong cell turns red and the row's error shows on the list's label.
 
 ### App shell
 - Browser behavior is off: no F5, Ctrl+F/P or zoom, no DevTools, and file drops are ignored. Right-click opens a menu only in text fields.
-- The window opens centered at 1120×760 CSS px, with a minimum of 900×600. On Windows 11 the title bar takes the page's dark color.
+- The first launch opens the window centered at 1120×760 CSS px. Later launches open it where it was last closed. The minimum size is 900×600. On Windows 11 the title bar takes the page's dark color.
+- The page talks to the app by string messages: `state:<json>`, `copy:<text>`, `export:<file name>\n<csv>`. The app answers an export with `exported` or `export-failed`. At startup the app writes the saved state into the page's `const SAVED_STATE = '';` line.
 
 ## Open questions (2026-12-12)
-- Remember the last inputs between launches?
-- More calculators, such as prepayment or comparing a time deposit with monthly deposits?
+- Income tax: only a note about the 27 萬 deduction for now. Should it work out the tax at a chosen bracket?

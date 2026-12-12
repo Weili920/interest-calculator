@@ -3,7 +3,8 @@ const fs = require('fs');
 const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui.html'), 'utf8');
 const code = html.split('// ---------- math (pure: no DOM) ----------')[1].split('// ---------- page ----------')[0];
-const M = new Function(code + '; return { savings, loan, effectiveRate, group, niceScale, sum };')();
+const M = new Function(code + '; return { savings, payout, deposit, premium, monthsToReach, loan, maxLoan, firstTrue,'
+  + ' effectiveRate, group, niceScale, sum };')();
 
 let fails = 0;
 const near = (name, got, want, tol = 0.01) => {
@@ -63,6 +64,73 @@ near('grace: ends at 0', end(gr).balance, 0, 0);
 
 const z = M.loan(1200000, 0, 120, 0, 'equal');
 is('zero rate: 10,000 a month, no interest', z.every(x => x.payment === 10000 && x.interest === 0));
+
+// rate changes: from month 25 the payment is worked out again from the balance over the 336 left
+const tiers = [{ from: 1, rate: 0.02 }, { from: 25, rate: 0.025 }];
+const tr = M.loan(A, tiers, n, 0, 'equal'), r1 = 0.02 / 12, r2 = 0.025 / 12;
+const pay1 = Math.round(A * r1 / (1 - (1 + r1) ** -n));
+is('tiers: first 24 months at the first rate', tr.slice(0, 24).every(x => x.payment === pay1));
+near('tiers: month 25 interest at the new rate', tr[24].interest, Math.round(tr[23].balance * r2), 0);
+near('tiers: payment from month 25', tr[24].payment, Math.round(tr[23].balance * r2 / (1 - (1 + r2) ** -336)), 0);
+near('tiers: 360 months, ends at 0', tr.length + end(tr).balance, 360, 0);
+const trp = M.loan(A, tiers, n, 0, 'principal');
+near('tiers, principal: same principal before and after', trp[30].principal, trp[3].principal, 1);
+near('tiers, principal: month 25 interest at the new rate', trp[24].interest, Math.round(trp[23].balance * r2), 0);
+
+// prepayments: 100 萬 after month 60
+const pre = [{ at: 60, amount: 1e6 }];
+const sh = M.loan(A, 0.022, n, 0, 'equal', pre, 'shorten');
+is('shorten: payment unchanged until the last', sh.slice(0, -1).every(x => x.payment === pay));
+is(`shorten: ends sooner (${sh.length} months)`, sh.length < n && sh.length > 300);
+near('shorten: principal + prepayment repay the loan', M.sum(sh, 'principal') + M.sum(sh, 'extra'), A, 0);
+near('shorten: ends at 0', end(sh).balance, 0, 0);
+is('shorten: less interest', M.sum(sh, 'interest') < M.sum(eq, 'interest'));
+near('shorten: last payment at most one payment', Math.min(end(sh).payment, pay), end(sh).payment, 0);
+const lo = M.loan(A, 0.022, n, 0, 'equal', pre, 'lower');
+near('lower: still 360 months', lo.length, n, 0);
+near('lower: payment from month 61', lo[60].payment, Math.round(lo[59].balance * lr / (1 - (1 + lr) ** -300)), 0);
+is('lower: payment drops', lo[60].payment < pay);
+near('lower: ends at 0', end(lo).balance, 0, 0);
+const shp = M.loan(A, 0.022, n, 0, 'principal', pre, 'shorten');
+is('shorten, principal: same principal part after', shp[61].principal === shp[10].principal);
+near('shorten, principal: repaid', M.sum(shp, 'principal') + M.sum(shp, 'extra'), A, 0);
+const off = M.loan(A, 0.022, n, 0, 'equal', [{ at: 12, amount: 2e7 }]);
+near('prepaying more than is owed pays it off that month', off.length, 12, 0);
+near('  and only what was owed', M.sum(off, 'principal') + M.sum(off, 'extra'), A, 0);
+const gp = M.loan(A, 0.022, n, 24, 'equal', [{ at: 12, amount: 1e6 }], 'shorten');
+near('prepaying in the grace period lowers the payment after it', gp[24].payment,
+     Math.round(9e6 * lr / (1 - (1 + lr) ** -336)), 0);
+
+// the most that can be borrowed
+const most = M.maxLoan(30000, 0.022, n, 0, 'equal');
+const regular = rows => rows.slice(0, -1);  // the last month only clears the rounding
+is(`maxLoan(30,000/month) = ${most}: fits`, regular(M.loan(most, 0.022, n, 0, 'equal')).every(x => x.payment <= 30000));
+is('  one more 元 does not', regular(M.loan(most + 1, 0.022, n, 0, 'equal')).some(x => x.payment > 30000));
+near('  close to the closed form', most, 30000 * (1 - (1 + lr) ** -n) / lr, 300);
+const mostP = M.maxLoan(30000, 0.022, n, 0, 'principal');
+is(`maxLoan, principal (${mostP}): the first payment is the most`, M.loan(mostP, 0.022, n, 0, 'principal')[0].payment <= 30000
+   && M.loan(mostP + 1, 0.022, n, 0, 'principal')[0].payment > 30000);
+is('firstTrue: smallest x with x*x >= 50 is 8', M.firstTrue(0, 100, x => x * x >= 50) === 8);
+is('firstTrue: none -> hi + 1', M.firstTrue(0, 10, () => false) === 11);
+
+// ---- 存本取息, premium, what a saver gets ----
+const po = M.payout(5e6, 0.017, 24);
+is('payout: interest each month rounded to 元', po.every(x => x.interest === Math.round(5e6 * 0.017 / 12)));
+near('payout: value is principal + interest so far', end(po).value, 5e6 + 24 * Math.round(5e6 * 0.017 / 12), 0);
+is('premium: none under 2 萬', M.premium(19999) === 0);
+is('premium: 2.11% from 2 萬', M.premium(20000) === 422);
+is('premium: on at most 1,000 萬', M.premium(2e7) === 211000);
+const base = { principal: 1e6, monthly: 0, rate: r, months: 120, mode: 'month' };
+const lump = M.deposit({ ...base, kind: 'lump', withPremium: true }), gross = 1e6 * (1 + i) ** 120 - 1e6;
+near('deposit, lump: premium on the interest at maturity', lump.cut, M.premium(Math.round(gross)), 0);
+near('deposit, lump: value after the premium', lump.value, 1e6 + gross - lump.cut);
+const reg = M.deposit({ ...base, kind: 'regular', monthly: 10000, withPremium: false });
+near('deposit, regular: no premium when off', reg.value, end(M.savings(1e6, 10000, r, 120, 'month')).value);
+const big = M.deposit({ kind: 'payout', principal: 2e7, rate: 0.017, months: 12, withPremium: true });
+near('deposit, payout: premium on each monthly payment', big.each, 28333 - M.premium(28333), 0);
+const reach = M.monthsToReach({ ...base, kind: 'lump', withPremium: false }, 1.2e6);
+near('monthsToReach: first month at 1.2 x', reach, Math.ceil(Math.log(1.2) / Math.log(1 + i)), 0);
+is('monthsToReach: null when out of reach', M.monthsToReach({ ...base, rate: 0, kind: 'lump' }, 2e6) === null);
 
 // ---- helpers ----
 is('group: 30 months by 12 -> 12,12,6', M.group(Array(30).fill(0), 12).map(g => g.length).join() === '12,12,6');

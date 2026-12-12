@@ -21,120 +21,206 @@
     --accent: #338ced;
     --s1: #338ced;  /* principal: chart slot 1 */
     --s2: #e76624;  /* interest: chart slot 2 */
+    --good: #4fbf85;
     --bad: #eb6263;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   body {
-    margin: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); overflow: hidden;
+    margin: 0; display: grid; grid-template-columns: 292px minmax(0, 1fr); overflow: hidden;
     background: var(--bg); color: var(--ink); cursor: default; -webkit-user-select: none; user-select: none;
-    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+    font: 13.5px/1.45 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
   }
   button { font: inherit; }
   [hidden] { display: none !important; }
-  ::-webkit-scrollbar { width: 12px; height: 12px; }
-  ::-webkit-scrollbar-thumb { background: #2c3038; border-radius: 12px; border: 3px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-thumb { background: #2c3038; border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
   ::-webkit-scrollbar-thumb:hover { background-color: #3a3f49; }
   ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
 
   /* ---- side: the inputs ---- */
-  .side { display: flex; flex-direction: column; gap: 20px; padding: 22px 22px 18px; overflow-y: auto;
+  .side { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 12px; overflow-y: auto;
           border-right: 1px solid var(--line-soft); }
-  .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: .03em; }
-  .brand svg { width: 28px; height: 28px; flex: none; }
-  .pane { display: flex; flex-direction: column; gap: 16px; }
-  .field { display: flex; flex-direction: column; gap: 6px; }
-  .label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--muted); }
-  .aside { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; letter-spacing: .03em; }
+  .brand svg { width: 22px; height: 22px; flex: none; }
+  .pane { display: flex; flex-direction: column; gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; color: var(--muted); }
+  .aside { font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
   .field.bad .aside { color: var(--bad); }
   .input { display: flex; flex: 1; align-items: center; min-width: 0; background: var(--field);
-           border: 1px solid var(--line); border-radius: 9px; transition: border-color .15s, box-shadow .15s; }
+           border: 1px solid var(--line); border-radius: 8px; transition: border-color .15s, box-shadow .15s; }
   .input:hover { border-color: #3a3f49; }
   .input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(51 140 237 / .18); }
-  .field.bad .input { border-color: var(--bad); }
-  .field.bad .input:focus-within { box-shadow: 0 0 0 3px rgb(235 98 99 / .18); }
-  .input input { flex: 1; min-width: 0; padding: 9px 0 9px 12px; border: 0; outline: 0; background: none;
-                 color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums;
+  .field.bad > .input, .field.bad > .row > .input, .input.bad { border-color: var(--bad); }
+  .field.bad > .input:focus-within, .input.bad:focus-within { box-shadow: 0 0 0 3px rgb(235 98 99 / .18); }
+  .input input { flex: 1; width: 0; min-width: 0; padding: 6px 0 6px 10px; border: 0; outline: 0; background: none;
+                 color: var(--ink); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums;
                  cursor: text; -webkit-user-select: text; user-select: text; }
-  .unit { padding: 0 12px 0 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
-  .row { display: flex; gap: 8px; }
-  .note { margin: auto 0 0; padding-top: 4px; font-size: 12px; line-height: 1.7; color: var(--faint); }
+  .input input::placeholder { color: var(--faint); font-size: 12.5px; }
+  .unit { padding: 0 10px 0 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .unit.pre { padding: 0 0 0 10px; }
+  .unit.pre + input { padding-left: 5px; }
+  .row { display: flex; gap: 6px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* lists of rows the user adds: rate changes, prepayments */
+  .field.empty > .label { display: none; }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .list:empty { display: none; }
+  .item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22px; gap: 6px; align-items: center; }
+  .item.wide { grid-template-columns: minmax(0, .9fr) minmax(0, 1.3fr) 22px; }
+  .x { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--faint);
+       font-size: 16px; line-height: 1; cursor: pointer; }
+  .x:hover { background: #2a2e36; color: var(--ink); }
+  .add { align-self: flex-start; padding: 1px 0; border: 0; background: none; color: var(--accent); font-size: 12.5px; cursor: pointer; }
+  .add:hover { color: #5aa5f2; }
+  .add:focus-visible, .x:focus-visible, .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+  .check { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
+  .check input { position: relative; flex: none; width: 28px; height: 16px; margin: 0; border-radius: 8px;
+                 background: #2c3038; cursor: pointer; transition: background .15s; -webkit-appearance: none; appearance: none; }
+  .check input::after { content: ''; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%;
+                        background: var(--muted); transition: transform .15s, background .15s; }
+  .check input:checked { background: var(--accent); }
+  .check input:checked::after { transform: translateX(12px); background: #fff; }
+  .check input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .check .aside { margin-left: auto; }
+
+  .side-foot { display: flex; flex-direction: column; gap: 4px; margin-top: auto; padding-top: 2px; }
+  .note { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--faint); }
+  .link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+  .link:hover { color: var(--ink); }
 
   /* segmented control: one .on button */
-  .seg { display: flex; gap: 2px; padding: 3px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; }
-  .seg button { flex: 1; padding: 6px 10px; border: 0; border-radius: 7px; background: none; color: var(--muted);
-                white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
+  .seg { display: flex; gap: 2px; padding: 2px; background: var(--field); border: 1px solid var(--line); border-radius: 9px; }
+  .seg button { flex: 1; padding: 4px 8px; border: 0; border-radius: 6px; background: none; color: var(--muted);
+                font-size: 13px; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
   .seg button:hover { color: var(--ink); }
   .seg button.on { background: #2a2e36; color: #fff; box-shadow: inset 0 0 0 1px #3a3f49, 0 1px 3px rgb(0 0 0 / .35); }
   .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .seg.big button { padding: 8px 10px; font-size: 14px; font-weight: 600; }
+  .seg.big button { padding: 6px 10px; font-size: 14px; font-weight: 600; }
   .seg.mini { flex: none; }
-  .seg.mini button { padding: 4px 12px; font-size: 13px; }
+  .seg.mini button { padding: 3px 10px; font-size: 12.5px; }
   .seg.split { display: grid; grid-template-columns: repeat(6, 1fr); }  /* 3 buttons on top, 2 below */
   .seg.split button:nth-child(-n+3) { grid-column: span 2; }
   .seg.split button:nth-child(n+4) { grid-column: span 3; }
 
   /* ---- main: the results ---- */
-  main { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 24px 28px 28px; overflow-y: auto; }
+  main { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px 16px; overflow-y: auto; }
   main.fade > * { animation: fade .25s ease; }
   @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
-  .card { padding: 18px 20px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
-  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-  h2 { margin: 0; font-size: 14px; font-weight: 600; }
-  .k { font-size: 12.5px; color: var(--muted); }
+  .card { padding: 12px 16px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; margin-bottom: 8px; }
+  h2 { margin: 0; font-size: 13.5px; font-weight: 600; }
+  .k { font-size: 12px; color: var(--muted); }
+  .ghost { flex: none; padding: 3px 10px; border: 1px solid var(--line); border-radius: 7px; background: none;
+           color: var(--ink-2); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .15s, color .15s; }
+  .ghost:hover { border-color: #3a3f49; color: var(--ink); }
+  .ghost.on { border-color: rgb(51 140 237 / .6); background: rgb(51 140 237 / .14); color: #fff; }
+  .ghost:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .ghost:disabled { opacity: .4; cursor: default; }
+
   /* summary: hero above the three stats, or beside them once the card is wide enough */
-  .summary { padding: 22px 24px; container-type: inline-size; }
-  .sum-in { display: flex; flex-direction: column; gap: 16px; }
+  .summary { padding: 14px 18px 12px; container-type: inline-size; }
+  .sum-in { display: flex; flex-direction: column; gap: 12px; }
   .hero { min-width: 0; }
-  .hero .v { margin: 2px 0 4px; font-size: 46px; font-weight: 600; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; }
-  .hero .v small { margin-left: 6px; font-size: 16px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
-  .sub { font-size: 12.5px; color: var(--ink-2); }
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 16px; border-top: 1px solid var(--line); }
-  .stat { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 2px 0 2px 20px;
+  .hero .v { margin: 0 0 2px; font-size: 34px; font-weight: 600; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; }
+  .hero .v small { margin-left: 5px; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+  .hero .v .d { margin-left: 10px; vertical-align: 4px; }
+  .sub { font-size: 12px; color: var(--ink-2); }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 12px; border-top: 1px solid var(--line); }
+  .stat { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; padding: 0 0 0 16px;
           border-left: 1px solid var(--line); }
   .stat:first-child { padding-left: 0; border-left: 0; }
-  @container (min-width: 800px) {
-    .sum-in { flex-direction: row; }
-    .hero { flex: 1; padding-right: 24px; }
-    .stats { flex: 0 0 480px; padding-top: 0; border-top: 0; }
-    .stat:first-child { padding-left: 20px; border-left: 1px solid var(--line); }
+  @container (min-width: 640px) {
+    .sum-in { flex-direction: row; align-items: center; }
+    .hero { flex: 1; padding-right: 16px; }
+    .stats { flex: 0 0 min(450px, 60%); padding-top: 0; border-top: 0; }
+    .stat:first-child { padding-left: 16px; border-left: 1px solid var(--line); }
   }
-  .stat .v { font-size: 20px; font-weight: 600; white-space: nowrap; }
-  .stat .v small { margin-left: 4px; font-size: 12.5px; font-weight: 400; color: var(--muted); }
+  .stat .v { font-size: 18px; font-weight: 600; white-space: nowrap; }
+  .stat .v small { margin-left: 4px; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .d { font-size: 11.5px; font-weight: 500; letter-spacing: 0; white-space: nowrap; }
+  .d.good { color: var(--good); }
+  .d.bad { color: var(--bad); }
+  .d.same { color: var(--muted); }
+  .foot { display: flex; align-items: flex-start; gap: 12px; margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+  .facts { flex: 1; display: flex; flex-wrap: wrap; gap: 3px 18px; margin: 0; padding: 0; list-style: none;
+           font-size: 12px; line-height: 1.6; color: var(--ink-2); }
+  .facts li::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 7px; border-radius: 50%;
+                      background: var(--faint); vertical-align: 2px; }
+  .facts li.base { color: #fff; }
+  .facts li.base::before { background: var(--accent); }
+  .facts b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 
-  .legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--ink-2); }
+  /* chart, and beside it a comparison when the tab has one */
+  .duo { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 12px; }
+  .duo.solo { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 1040px) { .duo { grid-template-columns: minmax(0, 1fr); } }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); }
   .legend i, .tip i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
-  .chart { position: relative; height: 260px; }
+  .chart { position: relative; height: 196px; }
   #svg { display: block; width: 100%; height: 100%; }
   #svg .grid { stroke: var(--grid); }
   #svg .base { stroke: var(--axis); }
-  #svg text { fill: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  #svg text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
   #svg .yl { text-anchor: end; dominant-baseline: middle; }
   #svg .xl { text-anchor: middle; }
   #svg .s1 { fill: var(--s1); }
   #svg .s2 { fill: var(--s2); }
   #svg .hl { fill: rgb(255 255 255 / .045); }
-  .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
-  .tip { position: absolute; left: 0; top: 0; min-width: 180px; padding: 10px 12px; pointer-events: none; opacity: 0;
-         background: rgb(11 13 16 / .94); border: 1px solid var(--line); border-radius: 10px;
-         box-shadow: 0 8px 24px rgb(0 0 0 / .45); font-size: 12.5px; transition: opacity .12s; }
+  .no-data { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+  .tip { position: absolute; left: 0; top: 0; min-width: 170px; padding: 8px 11px; pointer-events: none; opacity: 0;
+         background: rgb(11 13 16 / .94); border: 1px solid var(--line); border-radius: 9px;
+         box-shadow: 0 8px 24px rgb(0 0 0 / .45); font-size: 12px; transition: opacity .12s; }
   .tip.show { opacity: 1; }
-  .tip .t { margin-bottom: 6px; font-weight: 600; }
+  .tip .t { margin-bottom: 5px; font-weight: 600; }
   .tip .r { display: flex; align-items: center; gap: 12px; color: var(--ink-2); }
   .tip .r i { margin-right: -6px; }
   .tip .r b { margin-left: auto; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .tip .r.sum { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+  .tip .r.sum { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
 
-  .table-wrap { max-height: 420px; margin: 0 -20px -18px; overflow: auto; border-top: 1px solid var(--line);
-                border-radius: 0 0 13px 13px; -webkit-user-select: text; user-select: text; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-  th { position: sticky; top: 0; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line);
-       color: var(--muted); font-weight: 500; text-align: right; white-space: nowrap; }
-  td { padding: 8px 20px; border-bottom: 1px solid var(--row); color: var(--ink-2); text-align: right; white-space: nowrap; }
-  th:first-child, td:first-child { text-align: left; }
-  td:last-child { color: var(--ink); }
-  tr:last-child td { border-bottom: 0; }
-  tbody tr:hover td { background: #23272f; }
+  .cmp { display: flex; flex-direction: column; transition: opacity .15s; }
+  .cmp.stale { opacity: .4; pointer-events: none; }
+  .cmp-t { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .cmp-t th { padding: 0 0 5px; border-bottom: 1px solid var(--line); color: var(--faint); font-size: 11.5px; font-weight: 500;
+             text-align: right; white-space: nowrap; }
+  .cmp-t td { padding: 5px 0; border-bottom: 1px solid var(--row); color: var(--ink-2); text-align: right; white-space: nowrap; }
+  .cmp-t th + th, .cmp-t td + td { padding-left: 10px; }
+  .cmp-t th:first-child, .cmp-t td:first-child { text-align: left; }
+  .cmp-t td:first-child::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px;
+                                 border-radius: 50%; vertical-align: 1px; }
+  .cmp-t tr:last-child td { border-bottom: 0; }
+  .cmp-t tbody tr { cursor: pointer; }
+  .cmp-t tbody tr:hover td { color: var(--ink); }
+  .cmp-t tr.on { cursor: default; }
+  .cmp-t tr.on td { color: #fff; font-weight: 600; }
+  .cmp-t tr.on td:first-child::before { background: var(--accent); }
+  .cmp-t td.good { color: var(--good); }
+  .cmp-t td.bad { color: var(--bad); }
+  .cmp-note { margin: 8px 0 0; font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+  .cmp-note:empty { display: none; }
+  .cmp-note b { font-weight: 600; color: var(--ink-2); }
+
+  /* the table fills what is left of the window, and scrolls inside */
+  .card.grow { flex: 1 0 250px; display: flex; flex-direction: column; min-height: 250px; padding-bottom: 0; }
+  .tools { display: flex; align-items: center; gap: 6px; }
+  .table-wrap { flex: 1 1 0; min-height: 0; margin: 0 -16px; overflow: auto; border-top: 1px solid var(--line);
+                border-radius: 0 0 11px 11px; -webkit-user-select: text; user-select: text; }
+  .grid-t { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .grid-t th { position: sticky; top: 0; padding: 7px 16px; background: var(--card); border-bottom: 1px solid var(--line);
+               color: var(--muted); font-weight: 500; text-align: right; white-space: nowrap; }
+  .grid-t td { padding: 5px 16px; border-bottom: 1px solid var(--row); color: var(--ink-2); text-align: right; white-space: nowrap; }
+  .grid-t th:first-child, .grid-t td:first-child { text-align: left; }
+  .grid-t td:last-child { color: var(--ink); }
+  .grid-t tr:last-child td { border-bottom: 0; }
+  .grid-t tbody tr:hover td { background: #23272f; }
+
+  .toast { position: fixed; left: 50%; bottom: 18px; padding: 7px 14px; pointer-events: none; opacity: 0;
+           transform: translate(-50%, 6px); background: #2a2e36; border: 1px solid #3a3f49; border-radius: 9px;
+           box-shadow: 0 8px 24px rgb(0 0 0 / .45); font-size: 12.5px; transition: opacity .15s, transform .15s; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
 </style>
 </head>
 <body>
@@ -155,17 +241,26 @@
   </div>
 
   <div class="pane" data-pane="save">
+    <div class="seg" id="s-kind">
+      <button class="on" data-v="regular">零存整付</button><button data-v="lump">整存整付</button><button data-v="payout">存本取息</button>
+    </div>
     <div class="field">
-      <label class="label" for="s-principal">初始本金<span class="aside"></span></label>
+      <label class="label" for="s-principal"><span id="s-principal-k">初始本金</span><span class="aside"></span></label>
       <div class="input"><input id="s-principal" data-kind="money" data-step="10000" value="1,000,000"><span class="unit">元</span></div>
     </div>
     <div class="field">
-      <label class="label" for="s-monthly">每月投入<span class="aside"></span></label>
+      <label class="label" for="s-monthly">每月存入<span class="aside"></span></label>
       <div class="input"><input id="s-monthly" data-kind="money" data-step="1000" value="10,000"><span class="unit">元</span></div>
     </div>
-    <div class="field">
-      <label class="label" for="s-rate">年利率<span class="aside"></span></label>
-      <div class="input"><input id="s-rate" data-step="0.05" value="1.7"><span class="unit">%</span></div>
+    <div class="pair">
+      <div class="field">
+        <label class="label" for="s-rate">年利率<span class="aside"></span></label>
+        <div class="input"><input id="s-rate" data-step="0.05" value="1.7"><span class="unit">%</span></div>
+      </div>
+      <div class="field">
+        <label class="label" for="s-infl">通膨率<span class="aside"></span></label>
+        <div class="input"><input id="s-infl" data-step="0.1" value="2"><span class="unit">%</span></div>
+      </div>
     </div>
     <div class="field">
       <label class="label" for="s-term">存款期間<span class="aside"></span></label>
@@ -181,32 +276,60 @@
         <button class="on" data-v="month">月複利</button><button data-v="day">日複利</button>
       </div>
     </div>
+    <div class="field">
+      <label class="label" for="s-target"><span id="s-target-k">目標金額</span><span class="aside"></span></label>
+      <div class="input"><input id="s-target" data-kind="money" data-step="100000" placeholder="選填：反推要怎麼存"><span class="unit">元</span></div>
+    </div>
+    <label class="check"><input type="checkbox" id="s-premium" checked>扣二代健保補充保費<span class="aside">2.11%</span></label>
   </div>
 
   <div class="pane" data-pane="loan" hidden>
+    <div class="seg" id="l-solve">
+      <button class="on" data-v="amount">已知貸款金額</button><button data-v="budget">已知每月預算</button>
+    </div>
     <div class="field">
       <label class="label" for="l-amount">貸款金額<span class="aside"></span></label>
       <div class="input"><input id="l-amount" data-kind="money" data-step="100000" value="10,000,000"><span class="unit">元</span></div>
+    </div>
+    <div class="field" hidden>
+      <label class="label" for="l-budget">每月最多繳<span class="aside"></span></label>
+      <div class="input"><input id="l-budget" data-kind="money" data-step="1000" value="30,000"><span class="unit">元</span></div>
     </div>
     <div class="field">
       <label class="label" for="l-rate">年利率<span class="aside"></span></label>
       <div class="input"><input id="l-rate" data-step="0.05" value="2.2"><span class="unit">%</span></div>
     </div>
-    <div class="field">
-      <label class="label" for="l-years">貸款年限<span class="aside"></span></label>
-      <div class="input"><input id="l-years" data-step="1" value="30"><span class="unit">年</span></div>
+    <div class="field empty">
+      <span class="label">分段利率<span class="aside"></span></span>
+      <div class="list" id="l-tiers"></div>
+      <button class="add" data-add="l-tiers">＋ 分段利率</button>
     </div>
-    <div class="field">
-      <label class="label" for="l-grace">寬限期<span class="aside"></span></label>
-      <div class="input"><input id="l-grace" data-step="1" value="0"><span class="unit">年</span></div>
+    <div class="pair">
+      <div class="field">
+        <label class="label" for="l-years">貸款年限<span class="aside"></span></label>
+        <div class="input"><input id="l-years" data-step="1" value="30"><span class="unit">年</span></div>
+      </div>
+      <div class="field">
+        <label class="label" for="l-grace">寬限期<span class="aside"></span></label>
+        <div class="input"><input id="l-grace" data-step="1" value="0"><span class="unit">年</span></div>
+      </div>
     </div>
     <div class="field">
       <span class="label">還款方式</span>
       <div class="seg" id="l-method"><button class="on" data-v="equal">本息平均攤還</button><button data-v="principal">本金平均攤還</button></div>
     </div>
+    <div class="field empty">
+      <span class="label">提前還款<span class="aside"></span></span>
+      <div class="list" id="l-prepays"></div>
+      <div class="seg mini" id="l-after" hidden><button class="on" data-v="shorten">縮短年限</button><button data-v="lower">降低月付</button></div>
+      <button class="add" data-add="l-prepays">＋ 提前還款</button>
+    </div>
   </div>
 
-  <p class="note" id="note"></p>
+  <div class="side-foot">
+    <p class="note" id="note"></p>
+    <button class="link" id="reset">恢復預設值</button>
+  </div>
 </aside>
 
 <main id="main">
@@ -219,23 +342,39 @@
       </div>
       <div class="stats" id="stats"></div>
     </div>
-  </section>
-  <section class="card">
-    <div class="card-head"><h2 id="chart-title"></h2><div class="legend" id="legend"></div></div>
-    <div class="chart" id="chart">
-      <svg id="svg"></svg>
-      <div class="tip" id="tip"></div>
-      <div class="empty" id="empty" hidden>請修正左側標紅的欄位</div>
+    <div class="foot">
+      <ul class="facts" id="facts"></ul>
+      <button class="ghost" id="pin" title="把目前的結果設為基準，之後改參數會顯示差多少">釘選比較</button>
     </div>
   </section>
-  <section class="card">
+  <div class="duo" id="duo">
+    <section class="card">
+      <div class="card-head"><h2 id="chart-title"></h2><div class="legend" id="legend"></div></div>
+      <div class="chart" id="chart">
+        <svg id="svg"></svg>
+        <div class="tip" id="tip"></div>
+        <div class="no-data" id="no-data" hidden>請修正左側標紅的欄位</div>
+      </div>
+    </section>
+    <section class="card cmp" id="cmp-card">
+      <div class="card-head"><h2 id="cmp-title"></h2><span class="k">點一列可切換</span></div>
+      <table class="cmp-t"><thead><tr id="cmp-head"></tr></thead><tbody id="cmp-body"></tbody></table>
+      <p class="cmp-note" id="cmp-note"></p>
+    </section>
+  </div>
+  <section class="card grow">
     <div class="card-head">
       <h2>明細</h2>
-      <div class="seg mini" id="gran"><button class="on" data-v="12">每年</button><button data-v="1">每月</button></div>
+      <div class="tools">
+        <button class="ghost" id="copy" title="複製成可直接貼進 Excel 的表格">複製</button>
+        <button class="ghost" id="export">匯出 CSV</button>
+        <div class="seg mini" id="gran"><button class="on" data-v="12">每年</button><button data-v="1">每月</button></div>
+      </div>
     </div>
-    <div class="table-wrap"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+    <div class="table-wrap"><table class="grid-t"><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
   </section>
 </main>
+<div class="toast" id="toast" role="status"></div>
 
 <script>
 'use strict';
@@ -267,29 +406,109 @@ function savings(principal, monthly, rate, months, mode) {
   return rows;
 }
 
+// 存本取息: the principal stays put and each month's interest, principal × rate ÷ 12 rounded to 元,
+// is paid out. `value` is the principal plus all the interest paid so far.
+function payout(principal, rate, months) {
+  const each = Math.round(principal * rate / 12), rows = [];
+  for (let m = 1; m <= months; m++) rows.push({ paid: principal, interest: each, value: principal + each * m });
+  return rows;
+}
+
 function effectiveRate(rate, mode) {
   return { simple: rate, year: rate, quarter: (1 + rate / 4) ** 4 - 1, month: (1 + rate / 12) ** 12 - 1,
            day: (1 + rate / 365) ** 365 - 1 }[mode];
 }
 
-// Loan, one row per month, in whole 元 as banks do: each month's interest is the remaining
-// principal × rate / 12, rounded. The first `grace` months pay interest only; the rest repay the
-// principal by equal payments ('equal') or equal principal ('principal'). The last month clears
-// whatever rounding left.
-function loan(amount, rate, months, grace, method) {
-  const r = rate / 12, k = months - grace;
-  const pay = r ? Math.round(amount * r / (1 - (1 + r) ** -k)) : Math.round(amount / k);
-  const part = Math.round(amount / k);
+// 二代健保補充保費 on one interest payment: 2.11% once a single payment reaches 2 萬元, on at most
+// 1,000 萬元 of it, rounded to 元.
+const PREMIUM_RATE = 0.0211;
+const premium = interest => interest >= 20000 ? Math.round(Math.min(interest, 1e7) * PREMIUM_RATE) : 0;
+
+// A deposit as the saver sees it. `kind` is 'regular' (零存整付: `principal` plus `monthly`), 'lump'
+// (整存整付: `principal` only) or 'payout' (存本取息). Regular and lump pay all their interest at
+// maturity, payout each month; with `withPremium` every payment loses its 二代健保 premium.
+// Returns the monthly rows, what went in (paid), the interest before the premium, the premium
+// (cut), and what comes back in all (value). Payout also gives each month's payment after it (each).
+function deposit({ kind, principal, monthly, rate, months, mode, withPremium }) {
+  if (kind === 'payout') {
+    const rows = payout(principal, rate, months), gross = Math.round(principal * rate / 12);
+    const each = gross - (withPremium ? premium(gross) : 0);
+    return { rows, paid: principal, interest: gross * months, cut: (gross - each) * months, value: principal + each * months, each };
+  }
+  const rows = savings(principal, kind === 'lump' ? 0 : monthly, rate, months, mode), end = rows[rows.length - 1];
+  const interest = end.value - end.paid, cut = withPremium ? premium(Math.round(interest)) : 0;
+  return { rows, paid: end.paid, interest, cut, value: end.value - cut };
+}
+
+// How many months a regular or lump deposit takes to come back with at least `target`, premium
+// included; null if not within `limit` months.
+function monthsToReach(o, target, limit = 1200) {
+  const rows = savings(o.principal, o.kind === 'lump' ? 0 : o.monthly, o.rate, limit, o.mode);
+  const i = rows.findIndex(r => r.value - (o.withPremium ? premium(Math.round(r.value - r.paid)) : 0) >= target);
+  return i < 0 ? null : i + 1;
+}
+
+// Loan, one row per month, in whole 元 as banks do: each month's interest is the remaining principal
+// × that month's rate / 12, rounded. `rates` is the yearly rate, or [{ from: month, rate }] sorted by
+// month, the first from month 1. The first `grace` months pay interest only; the rest repay the
+// principal by equal payments ('equal') or equal principal ('principal'), worked out again from
+// what is left whenever the rate changes. `prepays` [{ at: month, amount }] are paid right after that
+// month's payment; then 'shorten' keeps the payment and ends sooner, 'lower' keeps the end and lowers
+// the payment (in the grace period the payment isn't set yet, so it comes out lower either way).
+// The last month clears whatever rounding left; the rows stop once the loan is repaid.
+function loan(amount, rates, months, grace, method, prepays = [], after = 'shorten') {
+  const tiers = typeof rates === 'number' ? [{ from: 1, rate: rates }] : rates;
+  const extraAt = {};
+  for (const p of prepays) extraAt[p.at] = (extraAt[p.at] || 0) + p.amount;
   const rows = [];
-  let bal = amount;
-  for (let m = 1; m <= months; m++) {
+  let bal = amount, end = months, t = 0, r = tiers[0].rate / 12, pay = 0, part = 0, set = false;
+  for (let m = 1; m <= end && bal > 0; m++) {
+    while (t + 1 < tiers.length && tiers[t + 1].from <= m) {
+      t++;
+      if (tiers[t].rate / 12 !== r) { r = tiers[t].rate / 12; set = false; }
+    }
     const interest = Math.round(bal * r);
     let principal = 0;
-    if (m > grace) principal = m === months ? bal : Math.min(bal, method === 'equal' ? pay - interest : part);
+    if (m > grace) {
+      if (!set) {  // work the payment out from what is left
+        const k = end - m + 1;
+        pay = r ? Math.round(bal * r / (1 - (1 + r) ** -k)) : Math.round(bal / k);
+        part = Math.round(bal / k);
+        set = true;
+      }
+      principal = m === end ? bal : Math.min(bal, method === 'equal' ? pay - interest : part);
+    }
     bal -= principal;
-    rows.push({ principal, interest, payment: principal + interest, balance: bal });
+    const extra = Math.min(bal, extraAt[m] || 0);
+    bal -= extra;
+    rows.push({ principal, interest, extra, payment: principal + interest, balance: bal });
+    if (extra && bal > 0 && set) {
+      if (after === 'lower') set = false;
+      else end = Math.min(end, m + (method === 'principal' ? Math.ceil(bal / part)
+        : r ? Math.ceil(-Math.log(1 - bal * r / pay) / Math.log(1 + r)) : Math.ceil(bal / pay)));
+    }
   }
   return rows;
+}
+
+// The most that can be borrowed, in whole 元, without any month's payment going over `budget`
+// (prepayments aside). The last month is left out when there are others: it only clears the
+// rounding, so it can be a few 元 over. The other arguments are as for loan().
+function maxLoan(budget, rates, months, grace, method, prepays = [], after = 'shorten') {
+  const over = A => loan(A, rates, months, grace, method, prepays, after)
+    .some((x, k, rows) => x.payment > budget && (k < rows.length - 1 || k === 0));
+  return firstTrue(0, Math.ceil((budget + 1) * months + sum(prepays, 'amount')), over) - 1;
+}
+
+// The smallest integer in [lo, hi] for which `ok` holds, where `ok` turns true at some point and then
+// stays true; hi + 1 if it never does.
+function firstTrue(lo, hi, ok) {
+  hi++;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (ok(mid)) hi = mid; else lo = mid + 1;
+  }
+  return lo;
 }
 
 // Consecutive runs of `per` rows; the last may be shorter.
@@ -316,7 +535,14 @@ const money = v => nf0.format(Math.round(v) + 0);  // + 0 turns -0 into 0
 const plain = v => String(+v.toFixed(4));          // 1.7000000001 -> "1.7"
 const pct = (v, digits) => plain(+(v * 100).toFixed(digits)) + '%';
 const wan = v => v >= 1e8 ? nf2.format(v / 1e8) + ' 億元' : nf2.format(v / 1e4) + ' 萬元';
+const amt = v => v >= 1e4 ? wan(v) : money(v) + ' 元';
+const signed = v => Math.abs(v) < 0.5 ? '0' : (v > 0 ? '+' : '−') + money(Math.abs(v));
+const tone = (diff, good) => Math.abs(diff) < 0.5 || !good ? '' : diff * good > 0 ? 'good' : 'bad';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const duration = m => [Math.floor(m / 12) && `${Math.floor(m / 12)} 年`, m % 12 && `${m % 12} 個月`].filter(Boolean).join(' ');
 const pick = id => $(id).querySelector('.on').dataset.v;
+const setSeg = (id, v) => $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+const host = window.chrome && window.chrome.webview;  // the app (src/main.cpp); absent in a plain browser
 
 // A typed number: commas, spaces and full-width digits are fine, and so is a trailing 萬 or 億
 // (or % in a rate). NaN if it isn't a number.
@@ -330,9 +556,9 @@ function num(text) {
   return /^(\d+\.?\d*|\.\d+)$/.test(s) ? parseFloat(s) * mul : NaN;
 }
 
-// Marks a field wrong with `err`, or right with an optional `hint` on its label's right.
-function setField(input, err, hint = '') {
-  const field = input.closest('.field');
+// Marks the field holding `el` wrong with `err`, or right with an optional `hint` on its label's right.
+function setField(el, err, hint = '') {
+  const field = el.closest('.field');
   field.classList.toggle('bad', !!err);
   field.querySelector('.aside').textContent = err || hint;
 }
@@ -344,111 +570,346 @@ function read(id, ok, err) {
   return good ? v : NaN;
 }
 
+// As read(), but an empty field is fine too: null.
+function readOptional(id, ok, err) {
+  if ($(id).value.trim()) return read(id, ok, err);
+  setField($(id), '');
+  return null;
+}
+
+// Lists of rows the user adds. Each row is a few inputs; `fresh` gives a new row's values from the
+// last row's (or none).
+const LISTS = {
+  'l-tiers': {
+    max: 5, cells: [{ pre: '第', unit: '年起', step: 1 }, { unit: '%', step: 0.05 }],
+    fresh: last => [last ? plain((num(last[0]) || 1) + 2) : '3', last ? last[1] : $('l-rate').value],
+  },
+  'l-prepays': {
+    max: 5, wide: true, cells: [{ pre: '第', unit: '年底', step: 1 }, { unit: '元', step: 100000, kind: 'money' }],
+    fresh: last => [last ? plain((num(last[0]) || 0) + 5) : '5', last ? last[1] : '1,000,000'],
+  },
+};
+const listValues = id => [...$(id).children].map(item => [...item.querySelectorAll('input')].map(i => i.value));
+
+function addItem(id, values) {
+  const spec = LISTS[id], item = document.createElement('div');
+  item.className = spec.wide ? 'item wide' : 'item';
+  item.innerHTML = spec.cells.map(c => `<div class="input">${c.pre ? `<span class="unit pre">${c.pre}</span>` : ''}`
+    + `<input data-step="${c.step}"${c.kind ? ` data-kind="${c.kind}"` : ''}><span class="unit">${c.unit}</span></div>`).join('')
+    + '<button class="x" title="移除" aria-label="移除">×</button>';
+  item.querySelectorAll('input').forEach((input, i) => { prep(input); input.value = values[i] == null ? '' : values[i]; });
+  $(id).append(item);
+  syncList(id);
+}
+
+function syncList(id) {
+  const count = $(id).children.length, field = $(id).closest('.field');
+  field.classList.toggle('empty', !count);
+  field.querySelector('.add').hidden = count >= LISTS[id].max;
+  if (id === 'l-prepays') $('l-after').hidden = !count;
+}
+
+// A list's rows as numbers. `check` gives each row's errors, one per input ('' when fine); wrong
+// inputs turn red and the first error shows on the list's label.
+function readList(id, check) {
+  let err = '';
+  const rows = [...$(id).children].map((item, k) => {
+    const inputs = [...item.querySelectorAll('input')], vals = inputs.map(i => num(i.value)), errs = check(vals);
+    inputs.forEach((input, j) => input.closest('.input').classList.toggle('bad', !!errs[j]));
+    if (!err && errs.some(Boolean)) err = `第 ${k + 1} 筆：${errs.find(Boolean)}`;
+    return vals;
+  });
+  return { rows, err };
+}
+
+function readTiers(n) {
+  const from = y => Math.round((y - 1) * 12) + 1;
+  const { rows, err } = readList('l-tiers', ([y, r]) => [
+    Number.isFinite(y) && from(y) >= 2 && from(y) <= n ? '' : '年份超出貸款期間',
+    Number.isFinite(r) && r <= 100 ? '' : '利率請輸入 0–100',
+  ]);
+  setField($('l-tiers'), err);
+  return err ? null : rows.map(([y, r]) => ({ from: from(y), rate: r / 100, pct: r })).sort((a, b) => a.from - b.from);
+}
+
+function readPrepays(n) {
+  const { rows, err } = readList('l-prepays', ([y, a]) => [
+    Number.isFinite(y) && Math.round(y * 12) >= 1 && Math.round(y * 12) < n ? '' : '年份超出貸款期間',
+    Number.isFinite(a) && a > 0 ? '' : '請輸入金額',
+  ]);
+  const total = err ? 0 : rows.reduce((s, [, a]) => s + a, 0);
+  setField($('l-prepays'), err, total ? `共 ${amt(total)}` : '');
+  return err ? null : rows.map(([y, a]) => ({ at: Math.round(y * 12), amount: a }));
+}
+
+const KIND_NAMES = { regular: '零存整付', lump: '整存整付', payout: '存本取息' };
 const MODE_NAMES = { simple: '單利', year: '年複利', quarter: '季複利', month: '月複利', day: '日複利' };
+const METHOD_NAMES = { equal: '本息平均攤還', principal: '本金平均攤還' };
 const NOTES = {
-  save: '每月投入在月初存入（同銀行零存整付）。單利只按存入的本金計息；複利依所選頻率把利息併入本金。金額四捨五入到元。',
-  loan: '每月利息 = 剩餘本金 × 年利率 ÷ 12，四捨五入到元；寬限期內只繳利息。本息平均攤還的最後一期會調整尾差。',
+  save: '零存整付每月在月初存入。零存整付、整存整付的利息到期一次給付，存本取息每月給付；單次利息達 2 萬元扣 2.11% 補充保費。',
+  loan: '每月利息 = 剩餘本金 × 年利率 ÷ 12，四捨五入到元；寬限期內只繳利息。利率改變、或提前還款選降低月付時，依剩餘本金與期數重算月付。',
 };
 
 // Each calc reads its pane and returns what the page shows, or null if a field is wrong:
-// hero [label, amount, line], stats [[label, value, unit]], chart {title, names, sum, buckets},
-// and table(per) for months grouped `per` at a time.
+//   hero and stats: metrics { id, k: label, v: number, fmt: 'pct' or money, good: +1 more is better,
+//     -1 less is better, 0 neither }; the id pairs a metric with the pinned one it is compared to
+//   line: under the hero; desc: the whole setup, named when it is pinned
+//   facts: HTML lines under the summary
+//   chart { title, names, sum, extraName, buckets [{ x, label, a, b, extra }] }
+//   table(per): { cols, rows } for months grouped `per` at a time, numbers after the first column
+//   compare { title, cols, rows [{ cells, cls, on, pick() }], note }
 function calcSave() {
-  const unit = pick('s-unit'), mode = pick('s-mode');
+  const kind = pick('s-kind'), unit = pick('s-unit'), mode = pick('s-mode');
+  $('s-monthly').closest('.field').hidden = kind !== 'regular';
+  $('s-mode').closest('.field').hidden = kind === 'payout';
+  $('s-principal-k').textContent = kind === 'regular' ? '初始本金' : '存入本金';
+  $('s-target-k').textContent = kind === 'payout' ? '目標每月領息' : '目標金額';
   $('s-term-unit').textContent = unit === 'y' ? '年' : '個月';
+
   const P = read('s-principal', v => v >= 0, '請輸入金額');
-  const C = read('s-monthly', v => v >= 0, '請輸入金額');
+  const C = kind === 'regular' ? read('s-monthly', v => v >= 0, '請輸入金額') : 0;
   const rate = read('s-rate', v => v <= 100, '請輸入 0–100');
+  const infl = read('s-infl', v => v <= 100, '請輸入 0–100');
   const term = unit === 'y'
     ? read('s-term', v => v <= 100 && Math.round(v * 12) >= 1, '請輸入年數（最多 100）')
     : read('s-term', v => Number.isInteger(v) && v >= 1 && v <= 1200, '請輸入 1–1200 的整數');
-  if ([P, C, rate, term].some(Number.isNaN)) return null;
-  if (P + C === 0) { setField($('s-principal'), '本金和每月投入不能都是 0'); return null; }
+  const target = readOptional('s-target', v => v > 0, '請輸入金額，或留空');
+  if ([P, C, rate, infl, term, target].some(Number.isNaN)) return null;
+  if (kind === 'regular' ? P + C === 0 : P === 0) {
+    setField($('s-principal'), kind === 'regular' ? '本金和每月存入不能都是 0' : '請輸入金額');
+    return null;
+  }
 
   const months = unit === 'y' ? Math.round(term * 12) : term;
-  const rows = savings(P, C, rate / 100, months, mode);
-  const end = rows[rows.length - 1], interest = end.value - end.paid;
-  const line = [`${unit === 'y' ? plain(term) + ' 年' : term + ' 個月'}後`, MODE_NAMES[mode], `年利率 ${plain(rate)}%`];
-  if (mode === 'quarter' || mode === 'month' || mode === 'day') line.push(`有效年利率 ${pct(effectiveRate(rate / 100, mode), 3)}`);
+  const o = { kind, principal: P, monthly: C, rate: rate / 100, months, mode, withPremium: $('s-premium').checked };
+  const d = deposit(o), interest = d.value - d.paid, isPayout = kind === 'payout';
+  const line = [KIND_NAMES[kind], unit === 'y' ? `${plain(term)} 年` : `${term} 個月`];
+  if (!isPayout) line.push(MODE_NAMES[mode]);
+  line.push(`年利率 ${plain(rate)}%`);
 
-  const buckets = per => group(rows, per).map((g, i) => {
+  const facts = [];
+  const eff = isPayout ? rate / 100 : effectiveRate(rate / 100, mode);
+  if (!isPayout && (mode === 'quarter' || mode === 'month' || mode === 'day')) facts.push(`有效年利率 <b>${pct(eff, 3)}</b>`);
+  if (target != null) facts.push(...targetFacts(o, target));
+  if (infl > 0) {
+    const shrink = (1 + infl / 100) ** (months / 12);
+    facts.push(isPayout ? `通膨 ${plain(infl)}% 下，到期領回的本金約值今天的 <b>${money(P / shrink)} 元</b>`
+                        : `通膨 ${plain(infl)}% 下，到期金額約值今天的 <b>${money(d.value / shrink)} 元</b>`);
+    if (isPayout || mode !== 'simple') facts.push(`實質年利率 <b>${pct((1 + eff) / (1 + infl / 100) - 1, 2)}</b>`);
+  }
+  if (d.cut) facts.push(isPayout ? `每月領息達 2 萬元，每次扣補充保費 <b>${money(d.cut / months)} 元</b>`
+                                 : `到期利息達 2 萬元，扣補充保費 <b>${money(d.cut)} 元</b>`);
+  if (isPayout ? d.interest / months * 12 > 270000 : d.interest > 270000) {
+    facts.push(isPayout ? '每年利息超過 27 萬元免稅額，超過的部分要併入綜合所得'
+                        : '利息在到期那年一次入帳，超過 27 萬元免稅額的部分要併入綜合所得');
+  }
+
+  const buckets = per => group(d.rows, per).map((g, i) => {
     const last = g[g.length - 1];
     return { label: per === 12 ? `第 ${i + 1} 年` : `第 ${i + 1} 個月`, paid: last.paid, interest: sum(g, 'interest'), value: last.value };
   });
   const chartPer = months <= 24 ? 1 : 12;
   return {
-    hero: ['到期本利和', end.value, line.join(' · ')],
-    stats: [['投入本金', money(end.paid), '元'], ['利息收入', money(interest), '元'],
-            ['總報酬率', pct(interest / end.paid, 2), '']],
+    hero: isPayout ? { id: 'each', k: '每月領息', v: d.each, good: 1 }
+                   : { id: 'end', k: d.cut ? '到期實拿' : '到期本利和', v: d.value, good: 1 },
+    stats: isPayout
+      ? [{ id: 'paid', k: '存入本金', v: P, good: 0 }, { id: 'year', k: '每年領息', v: d.each * 12, good: 1 },
+         { id: 'interest', k: '總領息', v: interest, good: 1 }]
+      : [{ id: 'paid', k: '投入本金', v: d.paid, good: 0 }, { id: 'interest', k: d.cut ? '實拿利息' : '利息收入', v: interest, good: 1 },
+         { id: 'ret', k: '總報酬率', v: interest / d.paid, fmt: 'pct', good: 1 }],
+    line: line.join(' · '),
+    desc: [...line, ...(C && kind === 'regular' ? [`每月 ${money(C)} 元`] : []), `本金 ${amt(P)}`].join(' · '),
+    facts,
     chart: {
-      title: chartPer === 12 ? '每年底本利和' : '每月底本利和', names: ['累計本金', '累計利息'], sum: '本利和',
-      buckets: buckets(chartPer).map((d, i) => ({ x: i + 1, label: d.label, a: d.paid, b: d.value - d.paid })),
+      title: (chartPer === 12 ? '每年底' : '每月底') + (isPayout ? '本金與累計領息' : '本利和'),
+      names: isPayout ? ['本金', '累計領息'] : ['累計本金', '累計利息'], sum: isPayout ? '合計' : '本利和',
+      buckets: buckets(chartPer).map((b, i) => ({ x: i + 1, label: b.label, a: b.paid, b: b.value - b.paid })),
     },
-    table: per => ({
-      cols: ['期別', '累計投入', '當期利息', '累計利息', '本利和'],
-      rows: buckets(per).map(d => [d.label, money(d.paid), money(d.interest), money(d.value - d.paid), money(d.value)]),
+    table: per => isPayout
+      ? { cols: ['期別', '本金', '當期領息', '累計領息'], rows: buckets(per).map(b => [b.label, b.paid, b.interest, b.value - b.paid]) }
+      : { cols: ['期別', '累計投入', '當期利息', '累計利息', '本利和'],
+          rows: buckets(per).map(b => [b.label, b.paid, b.interest, b.value - b.paid, b.value]) },
+    compare: saveCompare(o, interest),
+  };
+}
+
+// What it takes to reach `target`: to come back with it (regular, lump) or to be paid it each
+// month (payout).
+function targetFacts(o, target) {
+  const goal = amt(target), most = 1e12;
+  if (o.kind === 'payout') {
+    const P = firstTrue(0, most, p => deposit({ ...o, principal: p }).each >= target);
+    return [P > most ? `利率太低，領不到每月 ${goal}` : `每月要領 ${goal}：需存入 <b>${amt(P)}</b>`];
+  }
+  const out = [];
+  if (o.kind === 'regular') {
+    const C = firstTrue(0, Math.ceil(target), c => deposit({ ...o, monthly: c }).value >= target);
+    out.push(C ? `要存到 ${goal}：每月需存 <b>${money(C)} 元</b>` : `不必每月存，本金就能存到 ${goal}`);
+  } else {
+    out.push(`要存到 ${goal}：需存入 <b>${amt(firstTrue(0, Math.ceil(target), p => deposit({ ...o, principal: p }).value >= target))}</b>`);
+  }
+  const m = monthsToReach(o, target);
+  out.push(m ? `照目前存法，<b>${duration(m)}</b>後達標` : `照目前存法，100 年內存不到 ${goal}`);
+  return out;
+}
+
+// The same money under every way of earning interest; a lump sum can also go into 存本取息.
+function saveCompare(o, mine) {
+  const ways = Object.keys(MODE_NAMES).map(mode => ({ label: MODE_NAMES[mode], kind: o.kind === 'regular' ? 'regular' : 'lump', mode }));
+  if (o.kind !== 'regular') ways.unshift({ label: '存本取息', kind: 'payout', mode: o.mode });
+  return {
+    title: o.kind === 'regular' ? '計息方式比較' : '存法比較',
+    cols: ['方式', o.withPremium ? '實拿利息' : '利息', '差額'],
+    rows: ways.map(w => {
+      const r = deposit({ ...o, kind: w.kind, mode: w.mode }), v = r.value - r.paid;
+      const on = w.kind === o.kind && (w.kind === 'payout' || w.mode === o.mode);
+      return {
+        on, cells: [w.label, money(v), on ? '—' : signed(v - mine)], cls: on ? '' : tone(v - mine, 1),
+        pick: () => { setSeg('s-kind', w.kind); if (w.kind !== 'payout') setSeg('s-mode', w.mode); update(); },
+      };
     }),
+    note: o.kind === 'regular' ? '' : '同樣本金、期間與利率；整存整付的利息到期一次領。',
   };
 }
 
 function calcLoan() {
-  const method = pick('l-method');
-  const A = read('l-amount', v => v > 0, '請輸入金額');
+  const solve = pick('l-solve'), method = pick('l-method'), after = pick('l-after');
+  $('l-amount').closest('.field').hidden = solve !== 'amount';
+  $('l-budget').closest('.field').hidden = solve !== 'budget';
+  const A0 = solve === 'amount' ? read('l-amount', v => v > 0, '請輸入金額') : 0;
+  const budget = solve === 'budget' ? read('l-budget', v => v > 0, '請輸入金額') : 0;
   const rate = read('l-rate', v => v <= 100, '請輸入 0–100');
-  const years = read('l-years', v => v <= 100 && Math.round(v * 12) >= 1, '請輸入年數（最多 100）');
+  const years = read('l-years', v => v <= 100 && Math.round(v * 12) >= 1, '請輸入年數');
   const grace = read('l-grace', v => v <= 100, '請輸入年數');
-  if ([A, rate, years, grace].some(Number.isNaN)) return null;
+  if ([A0, budget, rate, years, grace].some(Number.isNaN)) return null;
   const n = Math.round(years * 12), g = Math.round(grace * 12);
   setField($('l-years'), '', `共 ${n} 期`);
   if (g >= n) { setField($('l-grace'), '要比貸款年限短'); return null; }
-  setField($('l-grace'), '', g ? `前 ${g} 期只繳利息` : '');
+  setField($('l-grace'), '', g ? `前 ${g} 期只繳息` : '');
+  const tiers = readTiers(n), prepays = readPrepays(n);
+  if (!tiers || !prepays) return null;
 
-  const rows = loan(A, rate / 100, n, g, method);
-  const totalInterest = sum(rows, 'interest'), first = rows[g], last = rows[n - 1];
-  const line = [`${plain(years)} 年`, `年利率 ${plain(rate)}%`];
+  const rates = [{ from: 1, rate: rate / 100 }, ...tiers];
+  const A = solve === 'amount' ? A0 : maxLoan(budget, rates, n, g, method, prepays, after);
+  if (A < 1) { setField($('l-budget'), '預算太低'); return null; }
+  const rows = loan(A, rates, n, g, method, prepays, after);
+  const at = rs => rs[Math.min(g, rs.length - 1)];  // the first payment after the grace period
+  const totalInterest = sum(rows, 'interest'), extra = sum(rows, 'extra'), first = at(rows), last = rows[rows.length - 1];
+  const rateText = [rate, ...tiers.map(t => t.pct)].map(plain).join('→') + '%';
+  const line = [`${plain(years)} 年`, `年利率 ${rateText}`, METHOD_NAMES[method]];
   if (g) line.push(`寬限期 ${plain(grace)} 年`);
-  if (method === 'principal') line.push(`每月約減 ${money(Math.round(A / (n - g)) * rate / 100 / 12)} 元`);
-  const third = method === 'principal' ? ['末期應繳', money(last.payment), '元']
-    : g ? ['寬限期每月', money(rows[0].payment), '元']
-    : ['利息佔比', pct(totalInterest / (A + totalInterest), 1), ''];
+
+  const facts = [];
+  if (method === 'principal' && rows.length > g + 1) facts.push(`每月應繳約減 <b>${money(first.payment - rows[g + 1].payment)} 元</b>`);
+  if (method === 'equal') {  // the payment moves when the rate changes or a prepayment lowers it
+    const when = m => (m - 1) % 12 ? `第 ${m} 期` : `第 ${(m - 1) / 12 + 1} 年`;
+    for (let i = g + 1, shown = 0; i < rows.length - 1 && shown < 4; i++) {
+      if (rows[i].payment !== rows[i - 1].payment) { facts.push(`${when(i + 1)}起每月 <b>${money(rows[i].payment)} 元</b>`); shown++; }
+    }
+  }
+  if (extra) {
+    const base = loan(A, rates, n, g, method, [], after);
+    facts.push(`提前還款 ${amt(extra)}，省下利息 <b>${money(sum(base, 'interest') - totalInterest)} 元</b>`);
+    if (rows.length < base.length) facts.push(`提早 <b>${duration(base.length - rows.length)}</b>還清`);
+  }
+
+  const pay = { id: 'pay', k: (g ? '寬限期後' : '') + (method === 'equal' ? '每月應繳' : '首期應繳'), v: first.payment, good: -1 };
+  const interestStat = { id: 'interest', k: '總利息', v: totalInterest, good: -1 };
+  const totalStat = { id: 'total', k: '本息合計', v: A + totalInterest, good: -1 };
+  const third = method === 'principal' ? { id: 'last', k: '末期應繳', v: last.payment, good: -1 }
+    : g ? { id: 'grace', k: '寬限期每月', v: rows[0].payment, good: -1 }
+    : { id: 'share', k: '利息佔比', v: totalInterest / (A + totalInterest), fmt: 'pct', good: -1 };
 
   const buckets = per => group(rows, per).map((gr, i) => ({
-    label: per === 12 ? `第 ${i + 1} 年` : `第 ${i + 1} 期`, principal: sum(gr, 'principal'),
-    interest: sum(gr, 'interest'), payment: sum(gr, 'payment'), balance: gr[gr.length - 1].balance,
+    label: per === 12 ? `第 ${i + 1} 年` : `第 ${i + 1} 期`, principal: sum(gr, 'principal'), interest: sum(gr, 'interest'),
+    payment: sum(gr, 'payment'), extra: sum(gr, 'extra'), balance: gr[gr.length - 1].balance,
   }));
-  const chartPer = n <= 24 ? 1 : 12;
+  const chartPer = rows.length <= 24 ? 1 : 12;
+  const other = { equal: 'principal', principal: 'equal' }[method];
+  const both = { [method]: rows, [other]: loan(A, rates, n, g, other, prepays, after) };
+  const eq = both.equal, pr = both.principal;
+  const saved = sum(eq, 'interest') - sum(pr, 'interest'), more = at(pr).payment - at(eq).payment;
   return {
-    hero: [(g ? '寬限期後' : '') + (method === 'equal' ? '每月應繳' : '首期應繳'), first.payment, line.join(' · ')],
-    stats: [['總利息', money(totalInterest), '元'], ['本息合計', money(A + totalInterest), '元'], third],
+    hero: solve === 'amount' ? pay : { id: 'amount', k: '最多可借', v: A, good: 1 },
+    stats: solve === 'amount' ? [interestStat, totalStat, third] : [pay, interestStat, totalStat],
+    line: line.join(' · '),
+    desc: [solve === 'amount' ? `貸款 ${amt(A)}` : `每月最多繳 ${money(budget)} 元`, ...line,
+           ...(extra ? [`提前還款 ${amt(extra)}`] : [])].join(' · '),
+    facts,
     chart: {
-      title: chartPer === 12 ? '每年還款組成' : '每月還款組成', names: ['償還本金', '利息'], sum: '應繳合計',
-      buckets: buckets(chartPer).map((d, i) => ({ x: i + 1, label: d.label, a: d.principal, b: d.interest })),
+      title: chartPer === 12 ? '每年還款組成' : '每月還款組成', names: ['償還本金', '利息'], sum: '應繳合計', extraName: '提前還款',
+      buckets: buckets(chartPer).map((d, i) => ({ x: i + 1, label: d.label, a: d.principal, b: d.interest, extra: d.extra })),
     },
     table: per => ({
-      cols: ['期別', '償還本金', '利息', '應繳金額', '剩餘本金'],
-      rows: buckets(per).map(d => [d.label, money(d.principal), money(d.interest), money(d.payment), money(d.balance)]),
+      cols: ['期別', '償還本金', '利息', '應繳金額', ...(extra ? ['提前還款'] : []), '剩餘本金'],
+      rows: buckets(per).map(d => [d.label, d.principal, d.interest, d.payment, ...(extra ? [d.extra] : []), d.balance]),
     }),
+    compare: {
+      title: '還款方式比較', cols: ['方式', g ? '寬限後月付' : '首期月付', '總利息'],
+      rows: ['equal', 'principal'].map(m => ({
+        on: m === method, cells: [m === 'equal' ? '本息平均' : '本金平均', money(at(both[m]).payment), money(sum(both[m], 'interest'))],
+        pick: () => { setSeg('l-method', m); update(); },
+      })),
+      note: saved > 0 && more > 0 ? `本金平均攤還的總利息少 <b>${money(saved)} 元</b>，但${g ? '寬限期後' : ''}第一期多繳 <b>${money(more)} 元</b>，之後逐月遞減。` : '',
+    },
   };
 }
 
-let tab = 'save', current = null;
+let tab = 'save', current = null, pinned = {};
 const lastGood = {};  // per tab: the last valid result, whose labels stay while a field is wrong
+const BLANK = { hero: { k: '' }, stats: [], facts: [], chart: { title: '', names: [] }, table: () => ({ cols: [], rows: [] }), compare: null };
+
+const fmtV = s => s.fmt === 'pct' ? pct(s.v, 2) : `${money(s.v)}<small>元</small>`;
+
+// How `s` differs from the pinned metric with its id.
+function delta(s, base) {
+  if (!base || base.id !== s.id || base.fmt !== s.fmt) return '';
+  const diff = s.v - base.v;
+  if (Math.abs(diff) < (s.fmt === 'pct' ? 5e-5 : 0.5)) return '<span class="d same">與基準相同</span>';
+  const size = s.fmt === 'pct' ? `${plain(+(Math.abs(diff) * 100).toFixed(2))} 個百分點` : `${money(Math.abs(diff))} 元`;
+  return `<span class="d ${tone(diff, s.good) || 'same'}">${diff > 0 ? '▲' : '▼'} ${size}</span>`;
+}
 
 function update() {
   current = tab === 'save' ? calcSave() : calcLoan();
   if (current) lastGood[tab] = current;
-  const shown = current || lastGood[tab];
-  $('hero-k').textContent = shown.hero[0];
-  $('hero-v').innerHTML = current ? `${money(current.hero[1])}<small>元</small>` : '—';
-  $('hero-sub').textContent = current ? current.hero[2] : '請修正左側標紅的欄位';
-  $('stats').innerHTML = shown.stats.map(([k, v, unit]) => current
-    ? `<div class="stat"><div class="k">${k}</div><div class="v">${v}${unit ? `<small>${unit}</small>` : ''}</div></div>`
-    : `<div class="stat"><div class="k">${k}</div><div class="v">—</div></div>`).join('');
+  const shown = current || lastGood[tab] || BLANK, base = pinned[tab];
+  $('hero-k').textContent = shown.hero.k;
+  $('hero-v').innerHTML = current ? fmtV(current.hero) + delta(current.hero, base && base.hero) : '—';
+  $('hero-sub').textContent = current ? current.line : '請修正左側標紅的欄位';
+  $('stats').innerHTML = shown.stats.map(s => `<div class="stat"><div class="k">${s.k}</div>`
+    + (current ? `<div class="v">${fmtV(s)}</div>${base ? delta(s, base.stats.find(b => b.id === s.id)) : ''}` : '<div class="v">—</div>')
+    + '</div>').join('');
+  $('facts').innerHTML = (base ? `<li class="base">比較基準：${esc(base.desc)}</li>` : '')
+    + (current ? current.facts : []).map(f => `<li>${f}</li>`).join('');
+  $('pin').textContent = base ? '取消比較' : '釘選比較';
+  $('pin').classList.toggle('on', !!base);
+  $('pin').disabled = !base && !current;
   $('chart-title').textContent = shown.chart.title;
   $('legend').innerHTML = shown.chart.names.map((n, i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('');
+  drawCompare(shown.compare);
   drawChart();
   drawTable();
+  saveState();
 }
+
+// ---- comparison beside the chart ----
+function drawCompare(c) {
+  $('cmp-card').hidden = !c;
+  $('duo').classList.toggle('solo', !c);
+  if (!c) return;
+  $('cmp-card').classList.toggle('stale', !current);
+  $('cmp-title').textContent = c.title;
+  $('cmp-head').innerHTML = c.cols.map(x => `<th>${x}</th>`).join('');
+  $('cmp-body').innerHTML = c.rows.map((r, i) => `<tr data-i="${i}"${r.on ? ' class="on"' : ''}>`
+    + r.cells.map((x, j) => `<td${j === r.cells.length - 1 && r.cls ? ` class="${r.cls}"` : ''}>${x}</td>`).join('') + '</tr>').join('');
+  $('cmp-note').innerHTML = c.note || '';
+}
+
+$('cmp-body').addEventListener('click', e => {
+  const tr = e.target.closest('tr[data-i]'), r = tr && current && current.compare.rows[+tr.dataset.i];
+  if (r && !r.on) r.pick();
+});
 
 // ---- chart: stacked columns, principal under interest ----
 let geo = null, tipAt = -1;
@@ -469,23 +930,23 @@ function axisLabel(v, top) {
 function drawChart() {
   const ch = current && current.chart, box = $('chart'), svg = $('svg');
   hideTip();
-  $('empty').hidden = !!ch;
+  $('no-data').hidden = !!ch;
   const W = box.clientWidth, H = box.clientHeight;
   if (!ch || !W) { svg.innerHTML = ''; geo = null; return; }
-  const m = { l: 58, r: 6, t: 8, b: 28 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
-  const n = ch.buckets.length, band = pw / n, bw = Math.max(1.5, Math.min(24, band * 0.62)), gap = 2;
+  const m = { l: 52, r: 4, t: 8, b: 24 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const n = ch.buckets.length, band = pw / n, bw = Math.max(1.5, Math.min(22, band * 0.62)), gap = 2;
   const { step, top } = niceScale(Math.max(...ch.buckets.map(d => d.a + d.b)) || 1, 4);
   const yOf = v => m.t + ph * (1 - v / top);
 
   let s = `<rect id="hl" class="hl" x="0" y="${m.t - 4}" width="${band}" height="${ph + 4}" rx="6" visibility="hidden"/>`;
   for (let i = 1; i * step <= top + step / 2; i++) {
     const y = Math.round(yOf(i * step)) + 0.5;
-    s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/><text class="yl" x="${m.l - 10}" y="${y}">${axisLabel(i * step, top)}</text>`;
+    s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/><text class="yl" x="${m.l - 9}" y="${y}">${axisLabel(i * step, top)}</text>`;
   }
-  const every = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(e => n / e <= Math.max(1, Math.floor(pw / 44)));
+  const every = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(e => n / e <= Math.max(1, Math.floor(pw / 40)));
   ch.buckets.forEach((d, i) => {
     const x = m.l + band * i + (band - bw) / 2;
-    if (d.x % every === 0 || (d.x === 1 && every > 2)) s += `<text class="xl" x="${m.l + band * (i + 0.5)}" y="${H - 8}">${d.x}</text>`;
+    if (d.x % every === 0 || (d.x === 1 && every > 2)) s += `<text class="xl" x="${m.l + band * (i + 0.5)}" y="${H - 6}">${d.x}</text>`;
     const segs = [];
     let base = yOf(0);
     [[d.a, 's1'], [d.b, 's2']].filter(p => p[0] > 0).forEach(([v, cls], j) => {
@@ -496,7 +957,7 @@ function drawChart() {
     segs.forEach((g, j) => { s += bar(x, g.y, bw, g.h, j === segs.length - 1, g.cls); });
   });
   const y0 = Math.round(yOf(0)) + 0.5;
-  s += `<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${y0}" y2="${y0}"/><text class="yl" x="${m.l - 10}" y="${y0}">0</text>`;
+  s += `<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${y0}" y2="${y0}"/><text class="yl" x="${m.l - 9}" y="${y0}">0</text>`;
   svg.innerHTML = s;
   geo = { m, band, n, ph };
 }
@@ -510,7 +971,8 @@ function showTip(i, px, py) {
     tip.innerHTML = `<div class="t">${d.label}</div>`
       + `<div class="r"><i style="background:var(--s1)"></i>${ch.names[0]}<b>${money(d.a)}</b></div>`
       + `<div class="r"><i style="background:var(--s2)"></i>${ch.names[1]}<b>${money(d.b)}</b></div>`
-      + `<div class="r sum">${ch.sum}<b>${money(d.a + d.b)}</b></div>`;
+      + `<div class="r sum">${ch.sum}<b>${money(d.a + d.b)}</b></div>`
+      + (d.extra ? `<div class="r">另${ch.extraName}<b>${money(d.extra)}</b></div>` : '');
     tipAt = i;
   }
   const tw = tip.offsetWidth, th = tip.offsetHeight;
@@ -537,11 +999,104 @@ $('svg').addEventListener('mousemove', e => {
 $('svg').addEventListener('mouseleave', hideTip);
 new ResizeObserver(() => drawChart()).observe($('chart'));
 
-// ---- table ----
+// ---- table, and taking it elsewhere ----
+const shownTable = () => (current || lastGood[tab] || BLANK).table(+pick('gran'));
+
 function drawTable() {
-  const t = (current || lastGood[tab]).table(+pick('gran'));
+  const t = shownTable();
   $('thead').innerHTML = t.cols.map(c => `<th>${c}</th>`).join('');
-  $('tbody').innerHTML = current ? t.rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') : '';
+  $('tbody').innerHTML = current ? t.rows.map(r => `<tr>${r.map((c, j) => `<td>${j ? money(c) : c}</td>`).join('')}</tr>`).join('') : '';
+}
+
+// The table as text, numbers without commas: tab-separated for pasting, or CSV.
+function tableText(sep) {
+  const t = shownTable();
+  const cell = c => typeof c === 'number' ? String(Math.round(c) + 0) : sep === ',' && /[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c;
+  return [t.cols, ...t.rows].map(r => r.map(cell).join(sep)).join('\r\n');
+}
+
+let toastTimer = 0;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 1800);
+}
+
+$('copy').addEventListener('click', () => {
+  if (!current) return;
+  const text = tableText('\t');
+  if (host) host.postMessage('copy:' + text);
+  else if (navigator.clipboard) navigator.clipboard.writeText(text);
+  toast(`已複製 ${shownTable().rows.length} 列明細，可直接貼進 Excel`);
+});
+
+$('export').addEventListener('click', () => {
+  if (!current) return;
+  const name = `${tab === 'save' ? '存款' : '貸款'}明細-${pick('gran') === '12' ? '每年' : '每月'}.csv`, text = tableText(',');
+  if (host) { host.postMessage(`export:${name}\n${text}`); return; }  // the app asks where, then answers below
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+if (host) host.addEventListener('message', e => {
+  if (e.data === 'exported') toast('已匯出 CSV');
+  else if (e.data === 'export-failed') toast('匯出失敗：無法寫入這個檔案');
+});
+
+// ---- remembering the inputs ----
+// The app saves the state to %LOCALAPPDATA%\InterestCalculator\state.json and puts it back here
+// (src/main.cpp replaces this exact line); a plain browser uses localStorage instead.
+const SAVED_STATE = '';
+
+function collectState() {
+  const s = { fields: {}, checks: {}, segs: {}, lists: {}, pinned };
+  document.querySelectorAll('.side input[id]').forEach(i => {
+    if (i.type === 'checkbox') s.checks[i.id] = i.checked; else s.fields[i.id] = i.value;
+  });
+  document.querySelectorAll('.seg[id]').forEach(g => { s.segs[g.id] = pick(g.id); });
+  for (const id in LISTS) s.lists[id] = listValues(id);
+  return s;
+}
+
+// Puts back a collected state, or only the parts whose ids start with `prefix`. Anything that no
+// longer fits the page is skipped.
+function applyState(s, prefix = '') {
+  const mine = id => id.startsWith(prefix) && $(id);
+  for (const [id, v] of Object.entries(s.fields || {})) if (mine(id) && typeof v === 'string') $(id).value = v;
+  for (const [id, v] of Object.entries(s.checks || {})) if (mine(id)) $(id).checked = !!v;
+  for (const [id, v] of Object.entries(s.segs || {})) {
+    if (mine(id) && [...$(id).querySelectorAll('button')].some(b => b.dataset.v === v)) setSeg(id, v);
+  }
+  for (const id in LISTS) {
+    const rows = s.lists && s.lists[id];
+    if (!mine(id) || !Array.isArray(rows)) continue;
+    $(id).replaceChildren();
+    rows.slice(0, LISTS[id].max).forEach(r => { if (Array.isArray(r)) addItem(id, r.map(String)); });
+    syncList(id);
+  }
+}
+
+function loadState() {
+  let text = SAVED_STATE;
+  if (!host) try { text = localStorage.getItem('state') || ''; } catch { /* storage off */ }
+  try { return text ? JSON.parse(text) : null; } catch { return null; }
+}
+
+const isMetric = m => m && typeof m.id === 'string' && typeof m.k === 'string' && Number.isFinite(m.v);
+const isPin = p => p && typeof p.desc === 'string' && isMetric(p.hero) && Array.isArray(p.stats) && p.stats.every(isMetric);
+
+let saveTimer = 0;
+function saveState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const text = JSON.stringify(collectState());
+    if (host) host.postMessage('state:' + text);
+    else try { localStorage.setItem('state', text); } catch { /* storage off */ }
+  }, 300);
 }
 
 // ---- controls ----
@@ -558,39 +1113,77 @@ function switchTab(next) {
 document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b || b.classList.contains('on')) return;
-  seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  setSeg(seg.id, b.dataset.v);
   if (seg.id === 'tabs') switchTab(b.dataset.v);
   if (seg.id === 's-unit') {  // keep the same length of time: 10 年 <-> 120 個月
     const term = $('s-term'), v = num(term.value);
     if (Number.isFinite(v)) term.value = plain(b.dataset.v === 'm' ? Math.round(v * 12) : +(v / 12).toFixed(2));
   }
-  if (seg.id === 'gran') drawTable();
+  if (seg.id === 'gran') { drawTable(); saveState(); }
   else update();
 }));
 
-for (const input of document.querySelectorAll('input')) {
+document.querySelectorAll('.add').forEach(b => b.addEventListener('click', () => {
+  const id = b.dataset.add, rows = listValues(id);
+  addItem(id, LISTS[id].fresh(rows[rows.length - 1]));
+  update();
+  $(id).lastElementChild.querySelector('input').focus();
+}));
+
+document.querySelectorAll('.list').forEach(list => list.addEventListener('click', e => {
+  const x = e.target.closest('.x');
+  if (!x) return;
+  x.closest('.item').remove();
+  syncList(list.id);
+  update();
+}));
+
+$('pin').addEventListener('click', () => {
+  if (pinned[tab]) delete pinned[tab];
+  else if (current) pinned[tab] = { desc: current.desc, hero: current.hero, stats: current.stats };
+  update();
+});
+
+$('reset').addEventListener('click', () => {
+  applyState(DEFAULTS, tab === 'save' ? 's-' : 'l-');
+  update();
+  toast(`已恢復${tab === 'save' ? '存款' : '貸款'}的預設值`);
+});
+
+function prep(input) {
   input.spellcheck = false;
   input.autocomplete = 'off';
   input.inputMode = 'decimal';
-  input.addEventListener('input', update);
-  input.addEventListener('focus', () => setTimeout(() => input.select()));
-  input.addEventListener('blur', () => {  // tidy what was typed: 100萬 -> 1,000,000, １．５ -> 1.5
-    const v = num(input.value);
-    if (!Number.isFinite(v)) return;
-    input.value = input.dataset.kind === 'money' ? nf0.format(v) : plain(v);
-    update();
-  });
-  input.addEventListener('keydown', e => {  // ↑/↓ step the value; Shift for 10 steps
-    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-    e.preventDefault();
-    const step = +input.dataset.step * (e.shiftKey ? 10 : 1);
-    const v = Math.max(0, (Number.isFinite(num(input.value)) ? num(input.value) : 0) + (e.key === 'ArrowUp' ? step : -step));
-    input.value = input.dataset.kind === 'money' ? nf0.format(v) : plain(v);
-    update();
-  });
 }
+const isText = el => el instanceof HTMLInputElement && el.type !== 'checkbox';
+document.querySelectorAll('.side input').forEach(i => { if (isText(i)) prep(i); });
 
-switchTab('save');
+document.addEventListener('input', e => { if (isText(e.target)) update(); });
+document.addEventListener('change', e => { if (e.target.type === 'checkbox') update(); });
+document.addEventListener('focusin', e => { if (isText(e.target)) setTimeout(() => e.target.select()); });
+document.addEventListener('focusout', e => {  // tidy what was typed: 100萬 -> 1,000,000, １．５ -> 1.5
+  const input = e.target, v = isText(input) ? num(input.value) : NaN;
+  if (!Number.isFinite(v)) return;
+  input.value = input.dataset.kind === 'money' ? nf0.format(v) : plain(v);
+  update();
+});
+document.addEventListener('keydown', e => {  // ↑/↓ step the value; Shift for 10 steps
+  const input = e.target;
+  if (!isText(input) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  e.preventDefault();
+  const step = +input.dataset.step * (e.shiftKey ? 10 : 1);
+  const v = Math.max(0, (Number.isFinite(num(input.value)) ? num(input.value) : 0) + (e.key === 'ArrowUp' ? step : -step));
+  input.value = input.dataset.kind === 'money' ? nf0.format(v) : plain(v);
+  update();
+});
+
+const DEFAULTS = collectState();
+const saved = loadState();
+if (saved && typeof saved === 'object') {
+  applyState(saved);
+  for (const t of ['save', 'loan']) if (saved.pinned && isPin(saved.pinned[t])) pinned[t] = saved.pinned[t];
+}
+switchTab(pick('tabs'));
 update();
 </script>
 </body>
