@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="dark">
+<title>利息計算器</title>
+<style>
+  :root {
+    --bg: #0e1014;
+    --card: #1e2128;
+    --field: #15181d;
+    --line: #2c3038;
+    --line-soft: #1c1f25;
+    --row: #252931;
+    --ink: #e8ebf0;
+    --ink-2: #c3c9d4;
+    --muted: #8a909b;
+    --faint: #626873;
+    --grid: #2a2e36;
+    --axis: #4a4f59;
+    --accent: #338ced;
+    --s1: #338ced;  /* principal: chart slot 1 */
+    --s2: #e76624;  /* interest: chart slot 2 */
+    --bad: #eb6263;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); overflow: hidden;
+    background: var(--bg); color: var(--ink); cursor: default; -webkit-user-select: none; user-select: none;
+    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+  }
+  button { font: inherit; }
+  [hidden] { display: none !important; }
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-thumb { background: #2c3038; border-radius: 12px; border: 3px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: #3a3f49; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+
+  /* ---- side: the inputs ---- */
+  .side { display: flex; flex-direction: column; gap: 20px; padding: 22px 22px 18px; overflow-y: auto;
+          border-right: 1px solid var(--line-soft); }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; letter-spacing: .03em; }
+  .brand svg { width: 28px; height: 28px; flex: none; }
+  .pane { display: flex; flex-direction: column; gap: 16px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .aside { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; }
+  .field.bad .aside { color: var(--bad); }
+  .input { display: flex; flex: 1; align-items: center; min-width: 0; background: var(--field);
+           border: 1px solid var(--line); border-radius: 9px; transition: border-color .15s, box-shadow .15s; }
+  .input:hover { border-color: #3a3f49; }
+  .input:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(51 140 237 / .18); }
+  .field.bad .input { border-color: var(--bad); }
+  .field.bad .input:focus-within { box-shadow: 0 0 0 3px rgb(235 98 99 / .18); }
+  .input input { flex: 1; min-width: 0; padding: 9px 0 9px 12px; border: 0; outline: 0; background: none;
+                 color: var(--ink); font: inherit; font-size: 15px; font-variant-numeric: tabular-nums;
+                 cursor: text; -webkit-user-select: text; user-select: text; }
+  .unit { padding: 0 12px 0 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .row { display: flex; gap: 8px; }
+  .note { margin: auto 0 0; padding-top: 4px; font-size: 12px; line-height: 1.7; color: var(--faint); }
+
+  /* segmented control: one .on button */
+  .seg { display: flex; gap: 2px; padding: 3px; background: var(--field); border: 1px solid var(--line); border-radius: 10px; }
+  .seg button { flex: 1; padding: 6px 10px; border: 0; border-radius: 7px; background: none; color: var(--muted);
+                white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
+  .seg button:hover { color: var(--ink); }
+  .seg button.on { background: #2a2e36; color: #fff; box-shadow: inset 0 0 0 1px #3a3f49, 0 1px 3px rgb(0 0 0 / .35); }
+  .seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .seg.big button { padding: 8px 10px; font-size: 14px; font-weight: 600; }
+  .seg.mini { flex: none; }
+  .seg.mini button { padding: 4px 12px; font-size: 13px; }
+  .seg.split { display: grid; grid-template-columns: repeat(6, 1fr); }  /* 3 buttons on top, 2 below */
+  .seg.split button:nth-child(-n+3) { grid-column: span 2; }
+  .seg.split button:nth-child(n+4) { grid-column: span 3; }
+
+  /* ---- main: the results ---- */
+  main { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 24px 28px 28px; overflow-y: auto; }
+  main.fade > * { animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } }
+  .card { padding: 18px 20px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  h2 { margin: 0; font-size: 14px; font-weight: 600; }
+  .k { font-size: 12.5px; color: var(--muted); }
+  /* summary: hero above the three stats, or beside them once the card is wide enough */
+  .summary { padding: 22px 24px; container-type: inline-size; }
+  .sum-in { display: flex; flex-direction: column; gap: 16px; }
+  .hero { min-width: 0; }
+  .hero .v { margin: 2px 0 4px; font-size: 46px; font-weight: 600; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; }
+  .hero .v small { margin-left: 6px; font-size: 16px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+  .sub { font-size: 12.5px; color: var(--ink-2); }
+  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: 16px; border-top: 1px solid var(--line); }
+  .stat { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 2px 0 2px 20px;
+          border-left: 1px solid var(--line); }
+  .stat:first-child { padding-left: 0; border-left: 0; }
+  @container (min-width: 800px) {
+    .sum-in { flex-direction: row; }
+    .hero { flex: 1; padding-right: 24px; }
+    .stats { flex: 0 0 480px; padding-top: 0; border-top: 0; }
+    .stat:first-child { padding-left: 20px; border-left: 1px solid var(--line); }
+  }
+  .stat .v { font-size: 20px; font-weight: 600; white-space: nowrap; }
+  .stat .v small { margin-left: 4px; font-size: 12.5px; font-weight: 400; color: var(--muted); }
+
+  .legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--ink-2); }
+  .legend i, .tip i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
+  .chart { position: relative; height: 260px; }
+  #svg { display: block; width: 100%; height: 100%; }
+  #svg .grid { stroke: var(--grid); }
+  #svg .base { stroke: var(--axis); }
+  #svg text { fill: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+  #svg .yl { text-anchor: end; dominant-baseline: middle; }
+  #svg .xl { text-anchor: middle; }
+  #svg .s1 { fill: var(--s1); }
+  #svg .s2 { fill: var(--s2); }
+  #svg .hl { fill: rgb(255 255 255 / .045); }
+  .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
+  .tip { position: absolute; left: 0; top: 0; min-width: 180px; padding: 10px 12px; pointer-events: none; opacity: 0;
+         background: rgb(11 13 16 / .94); border: 1px solid var(--line); border-radius: 10px;
+         box-shadow: 0 8px 24px rgb(0 0 0 / .45); font-size: 12.5px; transition: opacity .12s; }
+  .tip.show { opacity: 1; }
+  .tip .t { margin-bottom: 6px; font-weight: 600; }
+  .tip .r { display: flex; align-items: center; gap: 12px; color: var(--ink-2); }
+  .tip .r i { margin-right: -6px; }
+  .tip .r b { margin-left: auto; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .tip .r.sum { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+
+  .table-wrap { max-height: 420px; margin: 0 -20px -18px; overflow: auto; border-top: 1px solid var(--line);
+                border-radius: 0 0 13px 13px; -webkit-user-select: text; user-select: text; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { position: sticky; top: 0; padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line);
+       color: var(--muted); font-weight: 500; text-align: right; white-space: nowrap; }
+  td { padding: 8px 20px; border-bottom: 1px solid var(--row); color: var(--ink-2); text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  td:last-child { color: var(--ink); }
+  tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: #23272f; }
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand">
+    <svg viewBox="0 0 28 28" aria-hidden="true">
+      <defs><linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a9df2"/><stop offset="1" stop-color="#1757ac"/></linearGradient></defs>
+      <rect width="28" height="28" rx="6.4" fill="url(#brand)"/>
+      <path d="M19 7.6 9 20.4" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="9.5" cy="9.5" r="2.9" fill="#fff"/><circle cx="18.5" cy="18.5" r="2.9" fill="#fff"/>
+    </svg>
+    利息計算器
+  </div>
+
+  <div class="seg big" id="tabs" role="tablist">
+    <button class="on" data-v="save" role="tab">存款</button>
+    <button data-v="loan" role="tab">貸款</button>
+  </div>
+
+  <div class="pane" data-pane="save">
+    <div class="field">
+      <label class="label" for="s-principal">初始本金<span class="aside"></span></label>
+      <div class="input"><input id="s-principal" data-kind="money" data-step="10000" value="1,000,000"><span class="unit">元</span></div>
+    </div>
+    <div class="field">
+      <label class="label" for="s-monthly">每月投入<span class="aside"></span></label>
+      <div class="input"><input id="s-monthly" data-kind="money" data-step="1000" value="10,000"><span class="unit">元</span></div>
+    </div>
+    <div class="field">
+      <label class="label" for="s-rate">年利率<span class="aside"></span></label>
+      <div class="input"><input id="s-rate" data-step="0.05" value="1.7"><span class="unit">%</span></div>
+    </div>
+    <div class="field">
+      <label class="label" for="s-term">存款期間<span class="aside"></span></label>
+      <div class="row">
+        <div class="input"><input id="s-term" data-step="1" value="10"><span class="unit" id="s-term-unit">年</span></div>
+        <div class="seg mini" id="s-unit"><button class="on" data-v="y">年</button><button data-v="m">月</button></div>
+      </div>
+    </div>
+    <div class="field">
+      <span class="label">計息方式</span>
+      <div class="seg split" id="s-mode">
+        <button data-v="simple">單利</button><button data-v="year">年複利</button><button data-v="quarter">季複利</button>
+        <button class="on" data-v="month">月複利</button><button data-v="day">日複利</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pane" data-pane="loan" hidden>
+    <div class="field">
+      <label class="label" for="l-amount">貸款金額<span class="aside"></span></label>
+      <div class="input"><input id="l-amount" data-kind="money" data-step="100000" value="10,000,000"><span class="unit">元</span></div>
+    </div>
+    <div class="field">
+      <label class="label" for="l-rate">年利率<span class="aside"></span></label>
+      <div class="input"><input id="l-rate" data-step="0.05" value="2.2"><span class="unit">%</span></div>
+    </div>
+    <div class="field">
+      <label class="label" for="l-years">貸款年限<span class="aside"></span></label>
+      <div class="input"><input id="l-years" data-step="1" value="30"><span class="unit">年</span></div>
+    </div>
+    <div class="field">
+      <label class="label" for="l-grace">寬限期<span class="aside"></span></label>
+      <div class="input"><input id="l-grace" data-step="1" value="0"><span class="unit">年</span></div>
+    </div>
+    <div class="field">
+      <span class="label">還款方式</span>
+      <div class="seg" id="l-method"><button class="on" data-v="equal">本息平均攤還</button><button data-v="principal">本金平均攤還</button></div>
+    </div>
+  </div>
+
+  <p class="note" id="note"></p>
+</aside>
+
+<main id="main">
+  <section class="card summary">
+    <div class="sum-in">
+      <div class="hero">
+        <div class="k" id="hero-k"></div>
+        <div class="v" id="hero-v"></div>
+        <div class="sub" id="hero-sub"></div>
+      </div>
+      <div class="stats" id="stats"></div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2 id="chart-title"></h2><div class="legend" id="legend"></div></div>
+    <div class="chart" id="chart">
+      <svg id="svg"></svg>
+      <div class="tip" id="tip"></div>
+      <div class="empty" id="empty" hidden>請修正左側標紅的欄位</div>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head">
+      <h2>明細</h2>
+      <div class="seg mini" id="gran"><button class="on" data-v="12">每年</button><button data-v="1">每月</button></div>
+    </div>
+    <div class="table-wrap"><table><thead><tr id="thead"></tr></thead><tbody id="tbody"></tbody></table></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+
+// ---------- math (pure: no DOM) ----------
+
+// Savings, one row per month. Deposits go in at the start of each month (the initial amount with
+// the first one), as in a bank's 零存整付. Interest accrues monthly on the credited balance and is
+// credited (compounded) every CREDIT_EVERY[mode] months; simple interest is only paid out at the
+// end, so it always earns on the deposits alone. Daily compounding grows the balance each month by
+// 365/12 days' worth. `value` includes interest accrued but not yet credited.
+const CREDIT_EVERY = { simple: Infinity, year: 12, quarter: 3, month: 1 };
+function savings(principal, monthly, rate, months, mode) {
+  const rows = [], dayGrowth = (1 + rate / 365) ** (365 / 12) - 1;
+  let bal = principal, accrued = 0, paid = principal, prev = principal;
+  for (let m = 1; m <= months; m++) {
+    bal += monthly;
+    paid += monthly;
+    if (mode === 'day') {
+      bal += bal * dayGrowth;
+    } else {
+      accrued += bal * rate / 12;
+      if (m % CREDIT_EVERY[mode] === 0) { bal += accrued; accrued = 0; }
+    }
+    const value = bal + accrued;
+    rows.push({ paid, interest: value - prev - monthly, value });
+    prev = value;
+  }
+  return rows;
+}
+
+function effectiveRate(rate, mode) {
+  return { simple: rate, year: rate, quarter: (1 + rate / 4) ** 4 - 1, month: (1 + rate / 12) ** 12 - 1,
+           day: (1 + rate / 365) ** 365 - 1 }[mode];
+}
+
+// Loan, one row per month, in whole 元 as banks do: each month's interest is the remaining
+// principal × rate / 12, rounded. The first `grace` months pay interest only; the rest repay the
+// principal by equal payments ('equal') or equal principal ('principal'). The last month clears
+// whatever rounding left.
+function loan(amount, rate, months, grace, method) {
+  const r = rate / 12, k = months - grace;
+  const pay = r ? Math.round(amount * r / (1 - (1 + r) ** -k)) : Math.round(amount / k);
+  const part = Math.round(amount / k);
+  const rows = [];
+  let bal = amount;
+  for (let m = 1; m <= months; m++) {
+    const interest = Math.round(bal * r);
+    let principal = 0;
+    if (m > grace) principal = m === months ? bal : Math.min(bal, method === 'equal' ? pay - interest : part);
+    bal -= principal;
+    rows.push({ principal, interest, payment: principal + interest, balance: bal });
+  }
+  return rows;
+}
+
+// Consecutive runs of `per` rows; the last may be shorter.
+function group(rows, per) {
+  const out = [];
+  for (let i = 0; i < rows.length; i += per) out.push(rows.slice(i, i + per));
+  return out;
+}
+const sum = (rows, key) => rows.reduce((s, r) => s + r[key], 0);
+
+// A round tick step giving about `ticks` gridlines up to `max`, and the axis top it reaches.
+function niceScale(max, ticks) {
+  const raw = max / ticks, mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * mag;
+  return { step, top: Math.ceil(max / step - 1e-9) * step };
+}
+
+// ---------- page ----------
+
+const $ = id => document.getElementById(id);
+const nf0 = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 0 });
+const nf2 = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 2 });
+const money = v => nf0.format(Math.round(v) + 0);  // + 0 turns -0 into 0
+const plain = v => String(+v.toFixed(4));          // 1.7000000001 -> "1.7"
+const pct = (v, digits) => plain(+(v * 100).toFixed(digits)) + '%';
+const wan = v => v >= 1e8 ? nf2.format(v / 1e8) + ' 億元' : nf2.format(v / 1e4) + ' 萬元';
+const pick = id => $(id).querySelector('.on').dataset.v;
+
+// A typed number: commas, spaces and full-width digits are fine, and so is a trailing 萬 or 億
+// (or % in a rate). NaN if it isn't a number.
+function num(text) {
+  let s = String(text).trim()
+    .replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/[,，\s%％]/g, '');
+  let mul = 1;
+  if (s.endsWith('萬')) { mul = 1e4; s = s.slice(0, -1); }
+  else if (s.endsWith('億')) { mul = 1e8; s = s.slice(0, -1); }
+  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? parseFloat(s) * mul : NaN;
+}
+
+// Marks a field wrong with `err`, or right with an optional `hint` on its label's right.
+function setField(input, err, hint = '') {
+  const field = input.closest('.field');
+  field.classList.toggle('bad', !!err);
+  field.querySelector('.aside').textContent = err || hint;
+}
+
+// The field's number if `ok` accepts it, else NaN with `err` shown. Money shows its 萬 reading.
+function read(id, ok, err) {
+  const input = $(id), v = num(input.value), good = Number.isFinite(v) && ok(v);
+  setField(input, good ? '' : err, good && input.dataset.kind === 'money' && v >= 1e4 ? wan(v) : '');
+  return good ? v : NaN;
+}
+
+const MODE_NAMES = { simple: '單利', year: '年複利', quarter: '季複利', month: '月複利', day: '日複利' };
+const NOTES = {
+  save: '每月投入在月初存入（同銀行零存整付）。單利只按存入的本金計息；複利依所選頻率把利息併入本金。金額四捨五入到元。',
+  loan: '每月利息 = 剩餘本金 × 年利率 ÷ 12，四捨五入到元；寬限期內只繳利息。本息平均攤還的最後一期會調整尾差。',
+};
+
+// Each calc reads its pane and returns what the page shows, or null if a field is wrong:
+// hero [label, amount, line], stats [[label, value, unit]], chart {title, names, sum, buckets},
+// and table(per) for months grouped `per` at a time.
+function calcSave() {
+  const unit = pick('s-unit'), mode = pick('s-mode');
+  $('s-term-unit').textContent = unit === 'y' ? '年' : '個月';
+  const P = read('s-principal', v => v >= 0, '請輸入金額');
+  const C = read('s-monthly', v => v >= 0, '請輸入金額');
+  const rate = read('s-rate', v => v <= 100, '請輸入 0–100');
+  const term = unit === 'y'
+    ? read('s-term', v => v <= 100 && Math.round(v * 12) >= 1, '請輸入年數（最多 100）')
+    : read('s-term', v => Number.isInteger(v) && v >= 1 && v <= 1200, '請輸入 1–1200 的整數');
+  if ([P, C, rate, term].some(Number.isNaN)) return null;
+  if (P + C === 0) { setField($('s-principal'), '本金和每月投入不能都是 0'); return null; }
+
+  const months = unit === 'y' ? Math.round(term * 12) : term;
+  const rows = savings(P, C, rate / 100, months, mode);
+  const end = rows[rows.length - 1], interest = end.value - end.paid;
+  const line = [`${unit === 'y' ? plain(term) + ' 年' : term + ' 個月'}後`, MODE_NAMES[mode], `年利率 ${plain(rate)}%`];
+  if (mode === 'quarter' || mode === 'month' || mode === 'day') line.push(`有效年利率 ${pct(effectiveRate(rate / 100, mode), 3)}`);
+
+  const buckets = per => group(rows, per).map((g, i) => {
+    const last = g[g.length - 1];
+    return { label: per === 12 ? `第 ${i + 1} 年` : `第 ${i + 1} 個月`, paid: last.paid, interest: sum(g, 'interest'), value: last.value };
+  });
+  const chartPer = months <= 24 ? 1 : 12;
+  return {
+    hero: ['到期本利和', end.value, line.join(' · ')],
+    stats: [['投入本金', money(end.paid), '元'], ['利息收入', money(interest), '元'],
+            ['總報酬率', pct(interest / end.paid, 2), '']],
+    chart: {
+      title: chartPer === 12 ? '每年底本利和' : '每月底本利和', names: ['累計本金', '累計利息'], sum: '本利和',
+      buckets: buckets(chartPer).map((d, i) => ({ x: i + 1, label: d.label, a: d.paid, b: d.value - d.paid })),
+    },
+    table: per => ({
+      cols: ['期別', '累計投入', '當期利息', '累計利息', '本利和'],
+      rows: buckets(per).map(d => [d.label, money(d.paid), money(d.interest), money(d.value - d.paid), money(d.value)]),
+    }),
+  };
+}
+
+function calcLoan() {
+  const method = pick('l-method');
+  const A = read('l-amount', v => v > 0, '請輸入金額');
+  const rate = read('l-rate', v => v <= 100, '請輸入 0–100');
+  const years = read('l-years', v => v <= 100 && Math.round(v * 12) >= 1, '請輸入年數（最多 100）');
+  const grace = read('l-grace', v => v <= 100, '請輸入年數');
+  if ([A, rate, years, grace].some(Number.isNaN)) return null;
+  const n = Math.round(years * 12), g = Math.round(grace * 12);
+  setField($('l-years'), '', `共 ${n} 期`);
+  if (g >= n) { setField($('l-grace'), '要比貸款年限短'); return null; }
+  setField($('l-grace'), '', g ? `前 ${g} 期只繳利息` : '');
+
+  const rows = loan(A, rate / 100, n, g, method);
+  const totalInterest = sum(rows, 'interest'), first = rows[g], last = rows[n - 1];
+  const line = [`${plain(years)} 年`, `年利率 ${plain(rate)}%`];
+  if (g) line.push(`寬限期 ${plain(grace)} 年`);
+  if (method === 'principal') line.push(`每月約減 ${money(Math.round(A / (n - g)) * rate / 100 / 12)} 元`);
+  const third = method === 'principal' ? ['末期應繳', money(last.payment), '元']
+    : g ? ['寬限期每月', money(rows[0].payment), '元']
+    : ['利息佔比', pct(totalInterest / (A + totalInterest), 1), ''];
+
+  const buckets = per => group(rows, per).map((gr, i) => ({
+    label: per === 12 ? `第 ${i + 1} 年` : `第 ${i + 1} 期`, principal: sum(gr, 'principal'),
+    interest: sum(gr, 'interest'), payment: sum(gr, 'payment'), balance: gr[gr.length - 1].balance,
+  }));
+  const chartPer = n <= 24 ? 1 : 12;
+  return {
+    hero: [(g ? '寬限期後' : '') + (method === 'equal' ? '每月應繳' : '首期應繳'), first.payment, line.join(' · ')],
+    stats: [['總利息', money(totalInterest), '元'], ['本息合計', money(A + totalInterest), '元'], third],
+    chart: {
+      title: chartPer === 12 ? '每年還款組成' : '每月還款組成', names: ['償還本金', '利息'], sum: '應繳合計',
+      buckets: buckets(chartPer).map((d, i) => ({ x: i + 1, label: d.label, a: d.principal, b: d.interest })),
+    },
+    table: per => ({
+      cols: ['期別', '償還本金', '利息', '應繳金額', '剩餘本金'],
+      rows: buckets(per).map(d => [d.label, money(d.principal), money(d.interest), money(d.payment), money(d.balance)]),
+    }),
+  };
+}
+
+let tab = 'save', current = null;
+const lastGood = {};  // per tab: the last valid result, whose labels stay while a field is wrong
+
+function update() {
+  current = tab === 'save' ? calcSave() : calcLoan();
+  if (current) lastGood[tab] = current;
+  const shown = current || lastGood[tab];
+  $('hero-k').textContent = shown.hero[0];
+  $('hero-v').innerHTML = current ? `${money(current.hero[1])}<small>元</small>` : '—';
+  $('hero-sub').textContent = current ? current.hero[2] : '請修正左側標紅的欄位';
+  $('stats').innerHTML = shown.stats.map(([k, v, unit]) => current
+    ? `<div class="stat"><div class="k">${k}</div><div class="v">${v}${unit ? `<small>${unit}</small>` : ''}</div></div>`
+    : `<div class="stat"><div class="k">${k}</div><div class="v">—</div></div>`).join('');
+  $('chart-title').textContent = shown.chart.title;
+  $('legend').innerHTML = shown.chart.names.map((n, i) => `<span><i style="background:var(--s${i + 1})"></i>${n}</span>`).join('');
+  drawChart();
+  drawTable();
+}
+
+// ---- chart: stacked columns, principal under interest ----
+let geo = null, tipAt = -1;
+
+function bar(x, y, w, h, round, cls) {
+  const f = n => +n.toFixed(2), r = round ? Math.min(4, w / 2, h) : 0, b = y + h;
+  return r
+    ? `<path class="${cls}" d="M${f(x)} ${f(b)}V${f(y + r)}A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(y)}H${f(x + w - r)}A${f(r)} ${f(r)} 0 0 1 ${f(x + w)} ${f(y + r)}V${f(b)}Z"/>`
+    : `<rect class="${cls}" x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}"/>`;
+}
+
+// One unit for the whole axis: plain below 1 萬, else 萬, else 億.
+function axisLabel(v, top) {
+  if (v === 0) return '0';
+  return top >= 1e8 ? nf2.format(v / 1e8) + '億' : top >= 1e4 ? nf2.format(v / 1e4) + '萬' : nf0.format(v);
+}
+
+function drawChart() {
+  const ch = current && current.chart, box = $('chart'), svg = $('svg');
+  hideTip();
+  $('empty').hidden = !!ch;
+  const W = box.clientWidth, H = box.clientHeight;
+  if (!ch || !W) { svg.innerHTML = ''; geo = null; return; }
+  const m = { l: 58, r: 6, t: 8, b: 28 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const n = ch.buckets.length, band = pw / n, bw = Math.max(1.5, Math.min(24, band * 0.62)), gap = 2;
+  const { step, top } = niceScale(Math.max(...ch.buckets.map(d => d.a + d.b)) || 1, 4);
+  const yOf = v => m.t + ph * (1 - v / top);
+
+  let s = `<rect id="hl" class="hl" x="0" y="${m.t - 4}" width="${band}" height="${ph + 4}" rx="6" visibility="hidden"/>`;
+  for (let i = 1; i * step <= top + step / 2; i++) {
+    const y = Math.round(yOf(i * step)) + 0.5;
+    s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/><text class="yl" x="${m.l - 10}" y="${y}">${axisLabel(i * step, top)}</text>`;
+  }
+  const every = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(e => n / e <= Math.max(1, Math.floor(pw / 44)));
+  ch.buckets.forEach((d, i) => {
+    const x = m.l + band * i + (band - bw) / 2;
+    if (d.x % every === 0 || (d.x === 1 && every > 2)) s += `<text class="xl" x="${m.l + band * (i + 0.5)}" y="${H - 8}">${d.x}</text>`;
+    const segs = [];
+    let base = yOf(0);
+    [[d.a, 's1'], [d.b, 's2']].filter(p => p[0] > 0).forEach(([v, cls], j) => {
+      const h = ph * v / top, y = base - h, drawn = h - (j ? gap : 0);  // a 2px gap under every upper segment
+      if (drawn >= 0.75) segs.push({ y, h: drawn, cls });
+      base = y;
+    });
+    segs.forEach((g, j) => { s += bar(x, g.y, bw, g.h, j === segs.length - 1, g.cls); });
+  });
+  const y0 = Math.round(yOf(0)) + 0.5;
+  s += `<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${y0}" y2="${y0}"/><text class="yl" x="${m.l - 10}" y="${y0}">0</text>`;
+  svg.innerHTML = s;
+  geo = { m, band, n, ph };
+}
+
+function showTip(i, px, py) {
+  const ch = current.chart, d = ch.buckets[i], tip = $('tip'), box = $('chart');
+  const hl = $('hl');
+  hl.setAttribute('x', geo.m.l + geo.band * i);
+  hl.setAttribute('visibility', 'visible');
+  if (tipAt !== i) {
+    tip.innerHTML = `<div class="t">${d.label}</div>`
+      + `<div class="r"><i style="background:var(--s1)"></i>${ch.names[0]}<b>${money(d.a)}</b></div>`
+      + `<div class="r"><i style="background:var(--s2)"></i>${ch.names[1]}<b>${money(d.b)}</b></div>`
+      + `<div class="r sum">${ch.sum}<b>${money(d.a + d.b)}</b></div>`;
+    tipAt = i;
+  }
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  const x = px + 16 + tw <= box.clientWidth ? px + 16 : px - 16 - tw;
+  const y = Math.min(Math.max(py - th / 2, 0), box.clientHeight - th);
+  tip.style.transform = `translate(${x}px, ${y}px)`;
+  tip.classList.add('show');
+}
+
+function hideTip() {
+  $('tip').classList.remove('show');
+  tipAt = -1;
+  const hl = $('hl');
+  if (hl) hl.setAttribute('visibility', 'hidden');
+}
+
+$('svg').addEventListener('mousemove', e => {
+  if (!geo) return;
+  const r = $('svg').getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const i = Math.floor((px - geo.m.l) / geo.band);
+  if (i < 0 || i >= geo.n || py < geo.m.t - 4 || py > geo.m.t + geo.ph) hideTip();
+  else showTip(i, px, py);
+});
+$('svg').addEventListener('mouseleave', hideTip);
+new ResizeObserver(() => drawChart()).observe($('chart'));
+
+// ---- table ----
+function drawTable() {
+  const t = (current || lastGood[tab]).table(+pick('gran'));
+  $('thead').innerHTML = t.cols.map(c => `<th>${c}</th>`).join('');
+  $('tbody').innerHTML = current ? t.rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('') : '';
+}
+
+// ---- controls ----
+function switchTab(next) {
+  tab = next;
+  document.querySelectorAll('.pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
+  $('note').textContent = NOTES[tab];
+  const main = $('main');
+  main.classList.remove('fade');
+  void main.offsetWidth;  // restart the animation
+  main.classList.add('fade');
+}
+
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.classList.contains('on')) return;
+  seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  if (seg.id === 'tabs') switchTab(b.dataset.v);
+  if (seg.id === 's-unit') {  // keep the same length of time: 10 年 <-> 120 個月
+    const term = $('s-term'), v = num(term.value);
+    if (Number.isFinite(v)) term.value = plain(b.dataset.v === 'm' ? Math.round(v * 12) : +(v / 12).toFixed(2));
+  }
+  if (seg.id === 'gran') drawTable();
+  else update();
+}));
+
+for (const input of document.querySelectorAll('input')) {
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  input.inputMode = 'decimal';
+  input.addEventListener('input', update);
+  input.addEventListener('focus', () => setTimeout(() => input.select()));
+  input.addEventListener('blur', () => {  // tidy what was typed: 100萬 -> 1,000,000, １．５ -> 1.5
+    const v = num(input.value);
+    if (!Number.isFinite(v)) return;
+    input.value = input.dataset.kind === 'money' ? nf0.format(v) : plain(v);
+    update();
+  });
+  input.addEventListener('keydown', e => {  // ↑/↓ step the value; Shift for 10 steps
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const step = +input.dataset.step * (e.shiftKey ? 10 : 1);
+    const v = Math.max(0, (Number.isFinite(num(input.value)) ? num(input.value) : 0) + (e.key === 'ArrowUp' ? step : -step));
+    input.value = input.dataset.kind === 'money' ? nf0.format(v) : plain(v);
+    update();
+  });
+}
+
+switchTab('save');
+update();
+</script>
+</body>
+</html>
