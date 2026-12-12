@@ -7,14 +7,14 @@
   - 零存整付: initial principal plus a monthly deposit.
   - 整存整付: one deposit.
   - 存本取息: one deposit whose interest is paid out every month.
-- Inputs: principal, monthly deposit (零存整付 only), annual rate, inflation rate, term in years or months (switching the unit converts the value), compounding (not for 存本取息): simple / yearly / quarterly / monthly / daily, an optional target, and whether to deduct the 二代健保 premium (on by default).
-- Rules: every deposit goes in at the start of its month, the initial amount together with the first monthly one. Interest accrues monthly on the credited balance and is credited at the chosen frequency; any interest still uncredited is paid at maturity. Simple interest earns on the deposits only. Daily compounding grows the balance by 365/12 days each month. 存本取息 pays principal × rate ÷ 12, rounded to 元, each month. Other amounts are rounded to 元 only for display.
+- Inputs: principal, monthly deposit (零存整付 only), annual rate, inflation rate, term in years or months (switching the unit converts the value), compounding (not for 存本取息): simple / yearly / quarterly / monthly / daily / hourly, an optional target, and whether to deduct the 二代健保 premium (on by default).
+- Rules: every deposit goes in at the start of its month, the initial amount together with the first monthly one. Interest accrues monthly on the credited balance and is credited at the chosen frequency; any interest still uncredited is paid at maturity. Simple interest earns on the deposits only. Daily and hourly compounding grow the balance by 365/12 days (8,760/12 hours) each month. 存本取息 pays principal × rate ÷ 12, rounded to 元, each month. Other amounts are rounded to 元 only for display.
 - 二代健保 premium: 零存整付 and 整存整付 pay all their interest at maturity in one payment, 存本取息 one payment a month. A payment of at least 20,000 元 loses 2.11% of itself (counting at most 1,000 萬元), rounded to 元. The rate lives in `PREMIUM_RATE`.
 - Shows:
   - 零存整付 and 整存整付: what comes back at maturity (after the premium), total deposited, interest, total return.
   - 存本取息: the monthly payment, the principal, yearly interest, total interest.
 - Facts under the summary:
-  - The effective annual rate (quarterly, monthly or daily compounding).
+  - The effective annual rate (quarterly, monthly, daily or hourly compounding).
   - With a target: the monthly deposit (零存整付) or deposit (整存整付) that reaches it, and how long the current plan takes. For 存本取息 the target is a monthly payment, and it shows the deposit needed.
   - With inflation above 0: what the maturity amount (or, for 存本取息, the principal) is worth in today's money, and the real annual rate.
   - The premium deducted, if any.

@@ -21,6 +21,7 @@ near('lump sum, monthly compounding, 10y', end(M.savings(1e6, 0, r, 120, 'month'
 near('lump sum, yearly compounding, 10y', end(M.savings(1e6, 0, r, 120, 'year')).value, 1e6 * (1 + r) ** 10);
 near('lump sum, quarterly compounding, 18m', end(M.savings(1e6, 0, r, 18, 'quarter')).value, 1e6 * (1 + r / 4) ** 6);
 near('lump sum, daily compounding, 10y', end(M.savings(1e6, 0, r, 120, 'day')).value, 1e6 * (1 + r / 365) ** 3650);
+near('lump sum, hourly compounding, 10y', end(M.savings(1e6, 0, r, 120, 'hour')).value, 1e6 * (1 + r / 8760) ** 87600);
 near('lump sum, simple, 10y', end(M.savings(1e6, 0, r, 120, 'simple')).value, 1e6 * (1 + r * 10));
 // 零存整付 (annuity due): C(1+i)((1+i)^n - 1)/i
 near('monthly deposits, monthly compounding, 12m', end(M.savings(0, 10000, r, 12, 'month')).value,
@@ -36,6 +37,8 @@ near('paid adds up', end(sv).paid, 1e6 + 10000 * 120);
 near('interest column sums to total interest', M.sum(sv, 'interest'), end(sv).value - end(sv).paid, 1e-6);
 near('zero rate keeps the money', end(M.savings(1e6, 1000, 0, 60, 'month')).value, 1e6 + 60000);
 near('effective rate, monthly', M.effectiveRate(r, 'month'), (1 + i) ** 12 - 1, 1e-12);
+near('effective rate, hourly', M.effectiveRate(r, 'hour'), (1 + r / 8760) ** 8760 - 1, 1e-12);
+near('effective rate, yearly and simple', M.effectiveRate(r, 'year') + M.effectiveRate(r, 'simple'), 2 * r, 1e-12);
 
 // ---- loan ----
 const A = 1e7, lr = 0.022 / 12, n = 360;

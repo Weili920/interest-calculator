@@ -102,9 +102,7 @@
   .seg.big button { padding: 6px 10px; font-size: 14px; font-weight: 600; }
   .seg.mini { flex: none; }
   .seg.mini button { padding: 3px 10px; font-size: 12.5px; }
-  .seg.split { display: grid; grid-template-columns: repeat(6, 1fr); }  /* 3 buttons on top, 2 below */
-  .seg.split button:nth-child(-n+3) { grid-column: span 2; }
-  .seg.split button:nth-child(n+4) { grid-column: span 3; }
+  .seg.split { display: grid; grid-template-columns: repeat(3, 1fr); }  /* two rows of three */
 
   /* ---- main: the results ---- */
   main { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px 16px; overflow-y: auto; }
@@ -277,7 +275,7 @@
       <span class="label">計息方式</span>
       <div class="seg split" id="s-mode">
         <button data-v="simple">單利</button><button data-v="year">年複利</button><button data-v="quarter">季複利</button>
-        <button class="on" data-v="month">月複利</button><button data-v="day">日複利</button>
+        <button class="on" data-v="month">月複利</button><button data-v="day">日複利</button><button data-v="hour">時複利</button>
       </div>
     </div>
     <div class="field">
@@ -388,17 +386,19 @@
 // Savings, one row per month. Deposits go in at the start of each month (the initial amount with
 // the first one), as in a bank's 零存整付. Interest accrues monthly on the credited balance and is
 // credited (compounded) every CREDIT_EVERY[mode] months; simple interest is only paid out at the
-// end, so it always earns on the deposits alone. Daily compounding grows the balance each month by
-// 365/12 days' worth. `value` includes interest accrued but not yet credited.
+// end, so it always earns on the deposits alone. Daily and hourly compounding grow the balance each
+// month by a twelfth of a year's worth of periods (365 days, 8,760 hours). `value` includes interest
+// accrued but not yet credited.
 const CREDIT_EVERY = { simple: Infinity, year: 12, quarter: 3, month: 1 };
+const PERIODS_PER_YEAR = { day: 365, hour: 365 * 24 };
 function savings(principal, monthly, rate, months, mode) {
-  const rows = [], dayGrowth = (1 + rate / 365) ** (365 / 12) - 1;
+  const n = PERIODS_PER_YEAR[mode], rows = [], growth = n ? (1 + rate / n) ** (n / 12) - 1 : 0;
   let bal = principal, accrued = 0, paid = principal, prev = principal;
   for (let m = 1; m <= months; m++) {
     bal += monthly;
     paid += monthly;
-    if (mode === 'day') {
-      bal += bal * dayGrowth;
+    if (n) {
+      bal += bal * growth;
     } else {
       accrued += bal * rate / 12;
       if (m % CREDIT_EVERY[mode] === 0) { bal += accrued; accrued = 0; }
@@ -419,8 +419,8 @@ function payout(principal, rate, months) {
 }
 
 function effectiveRate(rate, mode) {
-  return { simple: rate, year: rate, quarter: (1 + rate / 4) ** 4 - 1, month: (1 + rate / 12) ** 12 - 1,
-           day: (1 + rate / 365) ** 365 - 1 }[mode];
+  const n = { year: 1, quarter: 4, month: 12, ...PERIODS_PER_YEAR }[mode];
+  return n ? (1 + rate / n) ** n - 1 : rate;
 }
 
 // 二代健保補充保費 on one interest payment: 2.11% once a single payment reaches 2 萬元, on at most
@@ -647,7 +647,7 @@ function readPrepays(n) {
 }
 
 const KIND_NAMES = { regular: '零存整付', lump: '整存整付', payout: '存本取息' };
-const MODE_NAMES = { simple: '單利', year: '年複利', quarter: '季複利', month: '月複利', day: '日複利' };
+const MODE_NAMES = { simple: '單利', year: '年複利', quarter: '季複利', month: '月複利', day: '日複利', hour: '時複利' };
 const METHOD_NAMES = { equal: '本息平均攤還', principal: '本金平均攤還' };
 const NOTES = {
   save: '零存整付每月在月初存入。零存整付、整存整付的利息到期一次給付，存本取息每月給付；單次利息達 2 萬元扣 2.11% 補充保費。',
@@ -694,7 +694,7 @@ function calcSave() {
 
   const facts = [];
   const eff = isPayout ? rate / 100 : effectiveRate(rate / 100, mode);
-  if (!isPayout && (mode === 'quarter' || mode === 'month' || mode === 'day')) facts.push(`有效年利率 <b>${pct(eff, 3)}</b>`);
+  if (!isPayout && mode !== 'simple' && mode !== 'year') facts.push(`有效年利率 <b>${pct(eff, 3)}</b>`);
   if (target != null) facts.push(...targetFacts(o, target));
   if (infl > 0) {
     const shrink = (1 + infl / 100) ** (months / 12);
