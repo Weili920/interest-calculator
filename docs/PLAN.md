@@ -1,6 +1,6 @@
 # Interest Calculator — plan
 
-## v0.2 (2026-12-12)
+## v0.3 (2026-12-12)
 
 ### Savings (存款)
 - Three kinds:
@@ -69,13 +69,3 @@
 - Browser behavior is off: no F5, Ctrl+F/P or zoom, no DevTools, and file drops are ignored. Right-click opens a menu only in text fields.
 - The first launch opens the window centered at 1120×760 CSS px. Later launches open it where it was last closed. The minimum size is 900×600. On Windows 11 the title bar takes the page's dark color.
 - The page talks to the app by string messages: `state:<json>`, `copy:<text>`, `export:<file name>\n<csv>`. The app answers an export with `exported` or `export-failed`. At startup the app writes the saved state into the page's `const SAVED_STATE = '';` line.
-
-## Roadmap (2026-12-12): make it calculate everything
-Done in this order, one commit each:
-1. [x] Savings target as interest: the target can be the amount back at maturity or the interest alone; also the yearly rate that reaches the target.
-2. [x] Split deposits to avoid the premium: how many certificates keep each payment under 2 萬, and what that saves.
-3. [x] Income tax at a chosen bracket on interest above the 27 萬 deduction.
-4. [x] Early termination: a table column with what comes back if the deposit is closed at that row (80% of the rate).
-5. [x] Savings rate changes ("from year N, rate R"), like the loan's.
-6. [x] Loan fees and the APR (總費用年百分率); prepayment earns the loan rate, compared with saving.
-7. [x] Withdrawal tab (提領): how long a sum lasts at a monthly withdrawal, or the most per month for a number of years.
