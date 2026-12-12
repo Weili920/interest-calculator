@@ -159,7 +159,7 @@
   .duo.solo { grid-template-columns: minmax(0, 1fr); }
   @media (max-width: 1040px) { .duo { grid-template-columns: minmax(0, 1fr); } }
   .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); }
-  .legend i, .tip i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
+  .legend i, .tip i { display: inline-block; width: 12px; height: 2px; margin-right: 6px; border-radius: 1px; vertical-align: 3px; }
   .chart { position: relative; height: 196px; }
   #svg { display: block; width: 100%; height: 100%; }
   #svg .grid { stroke: var(--grid); }
@@ -167,9 +167,13 @@
   #svg text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
   #svg .yl { text-anchor: end; dominant-baseline: middle; }
   #svg .xl { text-anchor: middle; }
-  #svg .s1 { fill: var(--s1); }
-  #svg .s2 { fill: var(--s2); }
-  #svg .hl { fill: rgb(255 255 255 / .045); }
+  #svg .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  #svg .ln.s1 { stroke: var(--s1); }
+  #svg .ln.s2 { stroke: var(--s2); }
+  #svg .dot { stroke: var(--card); stroke-width: 2; }  /* the surface ring */
+  #svg .dot.s1 { fill: var(--s1); }
+  #svg .dot.s2 { fill: var(--s2); }
+  #svg .xh { stroke: var(--axis); }
   .no-data { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
   .tip { position: absolute; left: 0; top: 0; min-width: 170px; padding: 8px 11px; pointer-events: none; opacity: 0;
          background: rgb(11 13 16 / .94); border: 1px solid var(--line); border-radius: 9px;
@@ -655,7 +659,8 @@ const NOTES = {
 //     -1 less is better, 0 neither }; the id pairs a metric with the pinned one it is compared to
 //   line: under the hero; desc: the whole setup, named when it is pinned
 //   facts: HTML lines under the summary
-//   chart { title, names, sum, extraName, buckets [{ x, label, a, b, extra }] }
+//   chart { title, names: one per line, points [{ x, label, ys: one value per line,
+//     rows: the tooltip [{ k, v, s: the line it keys to, sum: set off as a total }] }] }
 //   table(per): { cols, rows } for months grouped `per` at a time, numbers after the first column
 //   compare { title, cols, rows [{ cells, cls, on, pick() }], note }
 function calcSave() {
@@ -722,8 +727,12 @@ function calcSave() {
     facts,
     chart: {
       title: (chartPer === 12 ? '每年底' : '每月底') + (isPayout ? '本金與累計領息' : '本利和'),
-      names: isPayout ? ['本金', '累計領息'] : ['累計本金', '累計利息'], sum: isPayout ? '合計' : '本利和',
-      buckets: buckets(chartPer).map((b, i) => ({ x: i + 1, label: b.label, a: b.paid, b: b.value - b.paid })),
+      names: isPayout ? ['本金', '本金＋領息'] : ['累計本金', '本利和'],
+      points: buckets(chartPer).map((b, i) => ({
+        x: i + 1, label: b.label, ys: [b.paid, b.value],
+        rows: [{ k: isPayout ? '本金' : '累計本金', v: b.paid, s: 0 }, { k: isPayout ? '累計領息' : '累計利息', v: b.value - b.paid },
+               { k: isPayout ? '合計' : '本利和', v: b.value, s: 1, sum: true }],
+      })),
     },
     table: per => isPayout
       ? { cols: ['期別', '本金', '當期領息', '累計領息'], rows: buckets(per).map(b => [b.label, b.paid, b.interest, b.value - b.paid]) }
@@ -837,8 +846,12 @@ function calcLoan() {
            ...(extra ? [`提前還款 ${amt(extra)}`] : [])].join(' · '),
     facts,
     chart: {
-      title: chartPer === 12 ? '每年還款組成' : '每月還款組成', names: ['償還本金', '利息'], sum: '應繳合計', extraName: '提前還款',
-      buckets: buckets(chartPer).map((d, i) => ({ x: i + 1, label: d.label, a: d.principal, b: d.interest, extra: d.extra })),
+      title: (chartPer === 12 ? '每年' : '每月') + '償還本金與利息', names: ['償還本金', '利息'],
+      points: buckets(chartPer).map((d, i) => ({
+        x: i + 1, label: d.label, ys: [d.principal, d.interest],
+        rows: [{ k: '償還本金', v: d.principal, s: 0 }, { k: '利息', v: d.interest, s: 1 }, { k: '應繳合計', v: d.payment, sum: true },
+               ...(d.extra ? [{ k: '另提前還款', v: d.extra }] : [])],
+      })),
     },
     table: per => ({
       cols: ['期別', '償還本金', '利息', '應繳金額', ...(extra ? ['提前還款'] : []), '剩餘本金'],
@@ -911,15 +924,8 @@ $('cmp-body').addEventListener('click', e => {
   if (r && !r.on) r.pick();
 });
 
-// ---- chart: stacked columns, principal under interest ----
+// ---- chart: one line per series; on hover a crosshair snaps to the nearest point ----
 let geo = null, tipAt = -1;
-
-function bar(x, y, w, h, round, cls) {
-  const f = n => +n.toFixed(2), r = round ? Math.min(4, w / 2, h) : 0, b = y + h;
-  return r
-    ? `<path class="${cls}" d="M${f(x)} ${f(b)}V${f(y + r)}A${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(y)}H${f(x + w - r)}A${f(r)} ${f(r)} 0 0 1 ${f(x + w)} ${f(y + r)}V${f(b)}Z"/>`
-    : `<rect class="${cls}" x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}"/>`;
-}
 
 // One unit for the whole axis: plain below 1 萬, else 萬, else 億.
 function axisLabel(v, top) {
@@ -933,68 +939,72 @@ function drawChart() {
   $('no-data').hidden = !!ch;
   const W = box.clientWidth, H = box.clientHeight;
   if (!ch || !W) { svg.innerHTML = ''; geo = null; return; }
-  const m = { l: 52, r: 4, t: 8, b: 24 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
-  const n = ch.buckets.length, band = pw / n, bw = Math.max(1.5, Math.min(22, band * 0.62)), gap = 2;
-  const { step, top } = niceScale(Math.max(...ch.buckets.map(d => d.a + d.b)) || 1, 4);
+  // `inset` keeps the first and last points (and their end dots) off the plot's edges
+  const m = { l: 52, r: 4, t: 8, b: 24 }, inset = 8, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const pts = ch.points, n = pts.length, gapX = n > 1 ? (pw - inset * 2) / (n - 1) : 0;
+  const xOf = i => n > 1 ? m.l + inset + gapX * i : m.l + pw / 2;
+  const { step, top } = niceScale(Math.max(...pts.flatMap(p => p.ys)) || 1, 4);
   const yOf = v => m.t + ph * (1 - v / top);
+  const f = v => +v.toFixed(2);
 
-  let s = `<rect id="hl" class="hl" x="0" y="${m.t - 4}" width="${band}" height="${ph + 4}" rx="6" visibility="hidden"/>`;
+  let s = '';
   for (let i = 1; i * step <= top + step / 2; i++) {
     const y = Math.round(yOf(i * step)) + 0.5;
     s += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}"/><text class="yl" x="${m.l - 9}" y="${y}">${axisLabel(i * step, top)}</text>`;
   }
-  const every = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(e => n / e <= Math.max(1, Math.floor(pw / 40)));
-  ch.buckets.forEach((d, i) => {
-    const x = m.l + band * i + (band - bw) / 2;
-    if (d.x % every === 0 || (d.x === 1 && every > 2)) s += `<text class="xl" x="${m.l + band * (i + 0.5)}" y="${H - 6}">${d.x}</text>`;
-    const segs = [];
-    let base = yOf(0);
-    [[d.a, 's1'], [d.b, 's2']].filter(p => p[0] > 0).forEach(([v, cls], j) => {
-      const h = ph * v / top, y = base - h, drawn = h - (j ? gap : 0);  // a 2px gap under every upper segment
-      if (drawn >= 0.75) segs.push({ y, h: drawn, cls });
-      base = y;
-    });
-    segs.forEach((g, j) => { s += bar(x, g.y, bw, g.h, j === segs.length - 1, g.cls); });
-  });
   const y0 = Math.round(yOf(0)) + 0.5;
   s += `<line class="base" x1="${m.l}" x2="${W - m.r}" y1="${y0}" y2="${y0}"/><text class="yl" x="${m.l - 9}" y="${y0}">0</text>`;
+  const every = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].find(e => n / e <= Math.max(1, Math.floor(pw / 40)));
+  pts.forEach((p, i) => {
+    if (p.x % every === 0 || (p.x === 1 && every > 2)) s += `<text class="xl" x="${f(xOf(i))}" y="${H - 6}">${p.x}</text>`;
+  });
+  s += `<line id="xh" class="xh" x1="0" x2="0" y1="${m.t}" y2="${f(m.t + ph)}" visibility="hidden"/>`;
+  ch.names.forEach((_, j) => {
+    s += `<path class="ln s${j + 1}" d="${pts.map((p, i) => `${i ? 'L' : 'M'}${f(xOf(i))} ${f(yOf(p.ys[j]))}`).join('')}"/>`;
+  });
+  ch.names.forEach((_, j) => {  // after every line, so the dots sit on top: one at the end, one that follows the hover
+    s += `<circle class="dot s${j + 1}" r="4" cx="${f(xOf(n - 1))}" cy="${f(yOf(pts[n - 1].ys[j]))}"/>`
+      + `<circle id="hd${j}" class="dot s${j + 1}" r="4" visibility="hidden"/>`;
+  });
   svg.innerHTML = s;
-  geo = { m, band, n, ph };
+  geo = { m, n, ph, inset, gapX, xOf, yOf };
 }
 
-function showTip(i, px, py) {
-  const ch = current.chart, d = ch.buckets[i], tip = $('tip'), box = $('chart');
-  const hl = $('hl');
-  hl.setAttribute('x', geo.m.l + geo.band * i);
-  hl.setAttribute('visibility', 'visible');
+function showTip(i, py) {
+  const ch = current.chart, p = ch.points[i], tip = $('tip'), box = $('chart'), x = geo.xOf(i);
+  $('xh').setAttribute('x1', x);
+  $('xh').setAttribute('x2', x);
+  $('xh').setAttribute('visibility', 'visible');
+  ch.names.forEach((_, j) => {
+    const dot = $('hd' + j);
+    dot.setAttribute('cx', x);
+    dot.setAttribute('cy', geo.yOf(p.ys[j]));
+    dot.setAttribute('visibility', 'visible');
+  });
   if (tipAt !== i) {
-    tip.innerHTML = `<div class="t">${d.label}</div>`
-      + `<div class="r"><i style="background:var(--s1)"></i>${ch.names[0]}<b>${money(d.a)}</b></div>`
-      + `<div class="r"><i style="background:var(--s2)"></i>${ch.names[1]}<b>${money(d.b)}</b></div>`
-      + `<div class="r sum">${ch.sum}<b>${money(d.a + d.b)}</b></div>`
-      + (d.extra ? `<div class="r">另${ch.extraName}<b>${money(d.extra)}</b></div>` : '');
+    tip.innerHTML = `<div class="t">${p.label}</div>` + p.rows.map(r => `<div class="r${r.sum ? ' sum' : ''}">`
+      + `<i${r.s == null ? '' : ` style="background:var(--s${r.s + 1})"`}></i>${r.k}<b>${money(r.v)}</b></div>`).join('');
     tipAt = i;
   }
   const tw = tip.offsetWidth, th = tip.offsetHeight;
-  const x = px + 16 + tw <= box.clientWidth ? px + 16 : px - 16 - tw;
-  const y = Math.min(Math.max(py - th / 2, 0), box.clientHeight - th);
-  tip.style.transform = `translate(${x}px, ${y}px)`;
+  const tx = x + 14 + tw <= box.clientWidth ? x + 14 : x - 14 - tw;
+  const ty = Math.min(Math.max(py - th / 2, 0), box.clientHeight - th);
+  tip.style.transform = `translate(${tx}px, ${ty}px)`;
   tip.classList.add('show');
 }
 
 function hideTip() {
   $('tip').classList.remove('show');
   tipAt = -1;
-  const hl = $('hl');
-  if (hl) hl.setAttribute('visibility', 'hidden');
+  for (const id of ['xh', 'hd0', 'hd1']) if ($(id)) $(id).setAttribute('visibility', 'hidden');
 }
 
 $('svg').addEventListener('mousemove', e => {
   if (!geo) return;
   const r = $('svg').getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
-  const i = Math.floor((px - geo.m.l) / geo.band);
-  if (i < 0 || i >= geo.n || py < geo.m.t - 4 || py > geo.m.t + geo.ph) hideTip();
-  else showTip(i, px, py);
+  if (px < geo.m.l || py < geo.m.t - 4 || py > geo.m.t + geo.ph + 4) { hideTip(); return; }
+  const i = geo.n > 1 ? Math.round((px - geo.m.l - geo.inset) / geo.gapX) : 0;
+  showTip(Math.min(Math.max(i, 0), geo.n - 1), py);
 });
 $('svg').addEventListener('mouseleave', hideTip);
 new ResizeObserver(() => drawChart()).observe($('chart'));

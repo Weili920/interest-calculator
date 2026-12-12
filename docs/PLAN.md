@@ -20,7 +20,7 @@
   - The premium deducted, if any.
   - A note when interest paid in one year passes the 270,000 元 儲蓄投資特別扣除額.
 - Comparison beside the chart: interest under every compounding mode, plus 存本取息 for a single deposit, with the difference from the current choice. Clicking a row switches to it.
-- The chart shows principal and interest stacked at each year end, or each month end when the term is 24 months or less. The table can show each year or each month.
+- The line chart has two lines: total deposited and total value (for 存本取息, the principal and the principal plus interest received). The gap between them is the interest. It has one point per year end, or per month end when the term is 24 months or less. The table can show each year or each month.
 
 ### Loan (貸款)
 - Two ways in:
@@ -36,7 +36,10 @@
   - Each later payment change (equal payments with rate changes or prepayments).
   - With prepayments: the interest saved, and how much sooner the loan ends.
 - Comparison beside the chart: both methods' first payment and total interest, with how much less interest equal principal costs. Clicking a row switches the method.
-- The chart shows principal and interest paid each year, or each month for loans of 24 months or less. Prepayments show in the tooltip and as their own table column.
+- The line chart shows principal repaid and interest paid each year, or each month for loans of 24 months or less. A last year shorter than 12 months shows as a drop at the end. Prepayments are not plotted: they show in the tooltip and as their own table column.
+
+### Chart (both tabs)
+- Lines are 2px with an 8px dot at the end, and the legend uses line keys. On hover, a vertical crosshair snaps to the nearest point, a dot marks each line there, and the tooltip lists every value at that point.
 
 ### Both tabs
 - Pin to compare: 釘選比較 keeps the current result as a baseline. The summary then shows how far each figure is from it, green when better and red when worse, until it is cleared with 取消比較. There is one baseline per tab.
