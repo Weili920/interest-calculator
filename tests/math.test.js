@@ -4,7 +4,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui.html'), 'utf8');
 const code = html.split('// ---------- math (pure: no DOM) ----------')[1].split('// ---------- page ----------')[0];
 const M = new Function(code + '; return { savings, payout, deposit, premium, monthsToReach, loan, maxLoan, firstTrue,'
-  + ' effectiveRate, group, niceScale, sum };')();
+  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate };')();
 
 let fails = 0;
 const near = (name, got, want, tol = 0.01) => {
@@ -134,6 +134,40 @@ near('deposit, payout: premium on each monthly payment', big.each, 28333 - M.pre
 const reach = M.monthsToReach({ ...base, kind: 'lump', withPremium: false }, 1.2e6);
 near('monthsToReach: first month at 1.2 x', reach, Math.ceil(Math.log(1.2) / Math.log(1 + i)), 0);
 is('monthsToReach: null when out of reach', M.monthsToReach({ ...base, rate: 0, kind: 'lump' }, 2e6) === null);
+const lump1 = { kind: 'lump', principal: 1e6, monthly: 0, rate: r, months: 12, mode: 'month', withPremium: true };
+near('monthsToReach, interest: first month with 2 萬 after the premium', M.monthsToReach(lump1, 20000, 'interest'),
+     Math.ceil(Math.log(1 + 20000 / 1e6 / (1 - 0.0211)) / Math.log(1 + i)), 0);
+
+// ---- reaching a target ----
+const viaP = goal => p => M.toward({ ...lump1, principal: p }, goal);
+near('toward, interest: interest after the premium', viaP('interest')(2e6)[1],
+     2e6 * ((1 + i) ** 12 - 1) - M.premium(Math.round(2e6 * ((1 + i) ** 12 - 1))));
+near('toward, value: principal + interest before the premium', viaP('value')(1e6)[0], 1e6 * (1 + i) ** 12);
+const least = (name, target, f, hi = 1e12) => {
+  const x = M.leastAmount(target, hi, f);
+  is(`${name}: ${x} reaches ${target}, ${x - 1} does not`, f(x)[1] >= target && f(x - 1)[1] < target);
+  return x;
+};
+least('leastAmount, interest 17,000 (no premium)', 17000, viaP('interest'));
+const below = least('leastAmount, interest 19,900 (just under the premium)', 19900, viaP('interest'));
+is('  and stays under 2 萬, where no premium is taken', viaP('interest')(below)[0] < 20000);
+const past = least('leastAmount, interest 20,000 (past the premium)', 20000, viaP('interest'));
+near('  needs about 20,000 / (1 - 2.11%) before the premium', viaP('interest')(past)[0], 20000 / (1 - 0.0211), 1);
+least('leastAmount, value 1,050,000', 1050000, viaP('value'), 1050000);
+least('leastAmount, regular: monthly deposit for 50 萬 of interest',
+      500000, c => M.toward({ ...base, kind: 'regular', monthly: c, withPremium: true }, 'interest'));
+least('leastAmount, payout: 3 萬 a month', 30000,
+      p => M.toward({ kind: 'payout', principal: p, rate: r, months: 12, withPremium: true }, 'payout'));
+is('leastAmount: hi + 1 when out of reach', M.leastAmount(1, 100, () => [0, 0]) === 101);
+const viaR = rr => M.toward({ ...lump1, rate: rr, withPremium: false }, 'interest');
+const need = M.leastRate(20000, viaR);
+near('leastRate: 2 萬 on 100 萬 in a year, monthly compounding', need, 12 * (1.02 ** (1 / 12) - 1), 1e-5);
+is('  rounded up to 0.001 個百分點, and reaches it', Math.abs(need * 1e5 - Math.round(need * 1e5)) < 1e-6 && viaR(need)[1] >= 20000);
+is('leastRate: 0 when no interest is needed', M.leastRate(5e5, rr => M.toward({ ...lump1, rate: rr }, 'value')) === 0);
+is('leastRate: null past 100%', M.leastRate(5e6, viaR) === null);
+const viaRp = rr => M.toward({ ...lump1, rate: rr }, 'interest');
+const needP = M.leastRate(20000, viaRp);
+is(`leastRate past the premium (${needP}): reaches 2 萬 after it`, viaRp(needP)[1] >= 20000 && viaRp(needP - 2e-5)[1] < 20000);
 
 // ---- helpers ----
 is('group: 30 months by 12 -> 12,12,6', M.group(Array(30).fill(0), 12).map(g => g.length).join() === '12,12,6');

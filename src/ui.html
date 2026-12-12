@@ -280,7 +280,10 @@
     </div>
     <div class="field">
       <label class="label" for="s-target"><span id="s-target-k">目標金額</span><span class="aside"></span></label>
-      <div class="input"><input id="s-target" data-kind="money" data-step="100000" placeholder="選填：反推要怎麼存"><span class="unit">元</span></div>
+      <div class="row">
+        <div class="input"><input id="s-target" data-kind="money" data-step="100000" placeholder="選填，反推存法"><span class="unit">元</span></div>
+        <div class="seg mini" id="s-goal"><button class="on" data-v="value">本利和</button><button data-v="interest">利息</button></div>
+      </div>
     </div>
     <label class="check"><input type="checkbox" id="s-premium" checked>扣二代健保補充保費<span class="aside">2.11%</span></label>
   </div>
@@ -444,12 +447,46 @@ function deposit({ kind, principal, monthly, rate, months, mode, withPremium }) 
   return { rows, paid: end.paid, interest, cut, value: end.value - cut };
 }
 
-// How many months a regular or lump deposit takes to come back with at least `target`, premium
-// included; null if not within `limit` months.
-function monthsToReach(o, target, limit = 1200) {
+// What a deposit brings toward a target, as [before, after] the premium: each month's payment
+// (payout), or at maturity what comes back (goal 'value') or the interest alone ('interest').
+function toward(o, goal) {
+  const d = deposit(o);
+  if (o.kind === 'payout') return [d.interest / o.months, d.each];
+  const gross = goal === 'interest' ? d.interest : d.paid + d.interest;
+  return [gross, gross - d.cut];
+}
+
+// How many months a regular or lump deposit takes until what it brings toward `goal` reaches
+// `target`, premium included; null if not within `limit` months.
+function monthsToReach(o, target, goal = 'value', limit = 1200) {
   const rows = savings(o.principal, o.kind === 'lump' ? 0 : o.monthly, o.rate, limit, o.mode);
-  const i = rows.findIndex(r => r.value - (o.withPremium ? premium(Math.round(r.value - r.paid)) : 0) >= target);
+  const i = rows.findIndex(r => {
+    const interest = r.value - r.paid, cut = o.withPremium ? premium(Math.round(interest)) : 0;
+    return (goal === 'interest' ? interest : r.value) - cut >= target;
+  });
   return i < 0 ? null : i + 1;
+}
+
+// The least whole x in [0, hi] for which f(x) = [before, after] the premium reaches `target`; hi + 1
+// if none. Both grow with x, but `after` dips where the premium starts, so the search runs on
+// `before` first: from there on the premium always applies and `after` grows again.
+function leastAmount(target, hi, f) {
+  const lo = firstTrue(0, hi, x => f(x)[0] >= target);
+  return lo > hi || f(lo)[1] >= target ? lo : firstTrue(lo, hi, x => f(x)[1] >= target);
+}
+
+// The same for a yearly rate in [0, 1], rounded up to 0.001 個百分點; null if 100% isn't enough.
+function leastRate(target, f) {
+  const solve = (lo, ok) => {  // ok(lo) is false and ok(1) true
+    let hi = 1;
+    while (hi - lo > 1e-7) { const mid = (lo + hi) / 2; if (ok(mid)) hi = mid; else lo = mid; }
+    return hi;
+  };
+  if (f(1)[1] < target) return null;
+  if (f(0)[1] >= target) return 0;
+  const lo = solve(0, r => f(r)[0] >= target);
+  const r = f(lo)[1] >= target ? lo : solve(lo, r => f(r)[1] >= target);
+  return Math.ceil(r * 1e5 - 1e-6) / 1e5;
 }
 
 // Loan, one row per month, in whole 元 as banks do: each month's interest is the remaining principal
@@ -668,7 +705,9 @@ function calcSave() {
   $('s-monthly').closest('.field').hidden = kind !== 'regular';
   $('s-mode').closest('.field').hidden = kind === 'payout';
   $('s-principal-k').textContent = kind === 'regular' ? '初始本金' : '存入本金';
-  $('s-target-k').textContent = kind === 'payout' ? '目標每月領息' : '目標金額';
+  const goal = kind === 'payout' ? 'payout' : pick('s-goal');
+  $('s-goal').hidden = kind === 'payout';
+  $('s-target-k').textContent = { payout: '目標每月領息', value: '目標金額', interest: '目標利息' }[goal];
   $('s-term-unit').textContent = unit === 'y' ? '年' : '個月';
 
   const P = read('s-principal', v => v >= 0, '請輸入金額');
@@ -695,7 +734,7 @@ function calcSave() {
   const facts = [];
   const eff = isPayout ? rate / 100 : effectiveRate(rate / 100, mode);
   if (!isPayout && mode !== 'simple' && mode !== 'year') facts.push(`有效年利率 <b>${pct(eff, 3)}</b>`);
-  if (target != null) facts.push(...targetFacts(o, target));
+  if (target != null) facts.push(...targetFacts(o, target, goal));
   if (infl > 0) {
     const shrink = (1 + infl / 100) ** (months / 12);
     facts.push(isPayout ? `通膨 ${plain(infl)}% 下，到期領回的本金約值今天的 <b>${money(P / shrink)} 元</b>`
@@ -742,23 +781,28 @@ function calcSave() {
   };
 }
 
-// What it takes to reach `target`: to come back with it (regular, lump) or to be paid it each
-// month (payout).
-function targetFacts(o, target) {
-  const goal = amt(target), most = 1e12;
-  if (o.kind === 'payout') {
-    const P = firstTrue(0, most, p => deposit({ ...o, principal: p }).each >= target);
-    return [P > most ? `利率太低，領不到每月 ${goal}` : `每月要領 ${goal}：需存入 <b>${amt(P)}</b>`];
-  }
-  const out = [];
-  if (o.kind === 'regular') {
-    const C = firstTrue(0, Math.ceil(target), c => deposit({ ...o, monthly: c }).value >= target);
-    out.push(C ? `要存到 ${goal}：每月需存 <b>${money(C)} 元</b>` : `不必每月存，本金就能存到 ${goal}`);
+// What it takes to reach `target`: to be paid it each month (goal 'payout'), or at maturity to come
+// back with it ('value') or to earn it in interest ('interest'). Premium included throughout.
+function targetFacts(o, target, goal) {
+  const text = amt(target), most = 1e12, out = [];
+  const by = key => x => toward({ ...o, [key]: x }, goal);
+  if (goal === 'payout') {
+    const P = leastAmount(target, most, by('principal'));
+    out.push(P > most ? `利率太低，領不到每月 ${text}` : `每月要領 ${text}：需存入 <b>${amt(P)}</b>`);
   } else {
-    out.push(`要存到 ${goal}：需存入 <b>${amt(firstTrue(0, Math.ceil(target), p => deposit({ ...o, principal: p }).value >= target))}</b>`);
+    // a deposit as big as the target always comes back with it; interest has no such bound
+    const hi = goal === 'value' ? Math.ceil(target) : most, what = goal === 'value' ? `要存到 ${text}` : `要拿 ${text}利息`;
+    const x = leastAmount(target, hi, by(o.kind === 'regular' ? 'monthly' : 'principal'));
+    out.push(x > hi ? `利率太低，${what}做不到`
+      : o.kind === 'lump' ? `${what}：需存入 <b>${amt(x)}</b>`
+      : x ? `${what}：每月需存 <b>${money(x)} 元</b>` : `不必每月存，本金就${goal === 'value' ? '能存到' : '能有利息'} ${text}`);
   }
-  const m = monthsToReach(o, target);
-  out.push(m ? `照目前存法，<b>${duration(m)}</b>後達標` : `照目前存法，100 年內存不到 ${goal}`);
+  const r = leastRate(target, by('rate'));
+  if (r !== 0) out.push(r == null ? '照目前存法，年利率 100% 也達不到目標' : `照目前存法，年利率要 <b>${pct(r, 3)}</b> 才達標`);
+  if (goal !== 'payout') {
+    const m = monthsToReach(o, target, goal);
+    out.push(m ? `照目前存法，<b>${duration(m)}</b>後達標` : '照目前存法，100 年內達不到目標');
+  }
   return out;
 }
 

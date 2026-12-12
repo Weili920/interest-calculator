@@ -7,7 +7,7 @@
   - 零存整付: initial principal plus a monthly deposit.
   - 整存整付: one deposit.
   - 存本取息: one deposit whose interest is paid out every month.
-- Inputs: principal, monthly deposit (零存整付 only), annual rate, inflation rate, term in years or months (switching the unit converts the value), compounding (not for 存本取息): simple / yearly / quarterly / monthly / daily / hourly, an optional target, and whether to deduct the 二代健保 premium (on by default).
+- Inputs: principal, monthly deposit (零存整付 only), annual rate, inflation rate, term in years or months (switching the unit converts the value), compounding (not for 存本取息): simple / yearly / quarterly / monthly / daily / hourly, an optional target with what it measures (本利和: the amount back at maturity, or 利息: the interest alone; 存本取息 always the monthly payment), and whether to deduct the 二代健保 premium (on by default).
 - Rules: every deposit goes in at the start of its month, the initial amount together with the first monthly one. Interest accrues monthly on the credited balance and is credited at the chosen frequency; any interest still uncredited is paid at maturity. Simple interest earns on the deposits only. Daily and hourly compounding grow the balance by 365/12 days (8,760/12 hours) each month. 存本取息 pays principal × rate ÷ 12, rounded to 元, each month. Other amounts are rounded to 元 only for display.
 - 二代健保 premium: 零存整付 and 整存整付 pay all their interest at maturity in one payment, 存本取息 one payment a month. A payment of at least 20,000 元 loses 2.11% of itself (counting at most 1,000 萬元), rounded to 元. The rate lives in `PREMIUM_RATE`.
 - Shows:
@@ -15,7 +15,7 @@
   - 存本取息: the monthly payment, the principal, yearly interest, total interest.
 - Facts under the summary:
   - The effective annual rate (quarterly, monthly, daily or hourly compounding).
-  - With a target: the monthly deposit (零存整付) or deposit (整存整付) that reaches it, and how long the current plan takes. For 存本取息 the target is a monthly payment, and it shows the deposit needed.
+  - With a target: the monthly deposit (零存整付) or deposit (整存整付) that reaches it, the yearly rate the current plan needs (rounded up to 0.001%), and how long the current plan takes. For 存本取息 the target is a monthly payment: it shows the deposit and the rate needed. All of these count after the premium; where the premium starts, the search takes the smallest amount that still reaches the target.
   - With inflation above 0: what the maturity amount (or, for 存本取息, the principal) is worth in today's money, and the real annual rate.
   - The premium deducted, if any.
   - A note when interest paid in one year passes the 270,000 元 儲蓄投資特別扣除額.
@@ -56,5 +56,12 @@
 - The first launch opens the window centered at 1120×760 CSS px. Later launches open it where it was last closed. The minimum size is 900×600. On Windows 11 the title bar takes the page's dark color.
 - The page talks to the app by string messages: `state:<json>`, `copy:<text>`, `export:<file name>\n<csv>`. The app answers an export with `exported` or `export-failed`. At startup the app writes the saved state into the page's `const SAVED_STATE = '';` line.
 
-## Open questions (2026-12-12)
-- Income tax: only a note about the 27 萬 deduction for now. Should it work out the tax at a chosen bracket?
+## Roadmap (2026-12-12): make it calculate everything
+Done in this order, one commit each:
+1. [x] Savings target as interest: the target can be the amount back at maturity or the interest alone; also the yearly rate that reaches the target.
+2. [ ] Split deposits to avoid the premium: how many certificates keep each payment under 2 萬, and what that saves.
+3. [ ] Income tax at a chosen bracket on interest above the 27 萬 deduction.
+4. [ ] Early termination: a table column with what comes back if the deposit is closed at that row (80% of the rate).
+5. [ ] Savings rate changes ("from year N, rate R"), like the loan's.
+6. [ ] Loan fees and the APR (總費用年百分率); prepayment earns the loan rate, compared with saving.
+7. [ ] Withdrawal tab (提領): how long a sum lasts at a monthly withdrawal, or the most per month for a number of years.
