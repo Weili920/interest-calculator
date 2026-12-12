@@ -4,7 +4,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui.html'), 'utf8');
 const code = html.split('// ---------- math (pure: no DOM) ----------')[1].split('// ---------- page ----------')[0];
 const M = new Function(code + '; return { savings, payout, deposit, premium, monthsToReach, loan, maxLoan, firstTrue,'
-  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount };')();
+  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount, incomeTax };')();
 
 let fails = 0;
 const near = (name, got, want, tol = 0.01) => {
@@ -180,6 +180,16 @@ splitIn('lump 100 萬, 10 years', { ...base, kind: 'lump', withPremium: true });
 splitIn('lump 100 萬, 1 year (under 2 萬 already)', { ...lump1 });
 splitIn('regular 100 萬 + 1 萬 a month, 10 years', { ...base, kind: 'regular', monthly: 10000, withPremium: true });
 splitIn('payout 2,000 萬', { kind: 'payout', principal: 2e7, monthly: 0, rate: 0.017, months: 12, withPremium: true });
+
+// ---- income tax ----
+const lumpBig = M.deposit({ ...base, kind: 'lump', principal: 5e6, withPremium: true });
+near('incomeTax, lump: interest past 27 萬 at maturity, 12%', M.incomeTax(lumpBig, 'lump', 0.12),
+     Math.round((lumpBig.interest - 270000) * 0.12), 0);
+is('incomeTax: none under 27 萬', M.incomeTax(lump, 'lump', 0.4) === 0);
+const poBig = M.deposit({ kind: 'payout', principal: 3e7, rate: 0.017, months: 30, withPremium: true });
+const perYear = Math.round(3e7 * 0.017 / 12);
+near('incomeTax, payout: each 12 months past 27 萬, the last 6 months under it', M.incomeTax(poBig, 'payout', 0.2),
+     Math.round(2 * (perYear * 12 - 270000) * 0.2 + Math.max(0, perYear * 6 - 270000) * 0.2), 0);
 
 // ---- helpers ----
 is('group: 30 months by 12 -> 12,12,6', M.group(Array(30).fill(0), 12).map(g => g.length).join() === '12,12,6');

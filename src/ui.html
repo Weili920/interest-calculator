@@ -103,6 +103,7 @@
   .seg.mini { flex: none; }
   .seg.mini button { padding: 3px 10px; font-size: 12.5px; }
   .seg.split { display: grid; grid-template-columns: repeat(3, 1fr); }  /* two rows of three */
+  .seg.tight button { padding-left: 0; padding-right: 0; }  /* many short choices in one row */
 
   /* ---- main: the results ---- */
   main { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px 16px; overflow-y: auto; }
@@ -285,6 +286,12 @@
         <div class="seg mini" id="s-goal"><button class="on" data-v="value">本利和</button><button data-v="interest">利息</button></div>
       </div>
     </div>
+    <div class="field">
+      <span class="label">所得稅率<span class="aside">利息超過 27 萬免稅額才課</span></span>
+      <div class="seg tight" id="s-tax">
+        <button class="on" data-v="0">不計</button><button data-v="5">5%</button><button data-v="12">12%</button><button data-v="20">20%</button><button data-v="30">30%</button><button data-v="40">40%</button>
+      </div>
+    </div>
     <label class="check"><input type="checkbox" id="s-premium" checked>扣二代健保補充保費<span class="aside">2.11%</span></label>
   </div>
 
@@ -454,6 +461,15 @@ function toward(o, goal) {
   if (o.kind === 'payout') return [d.interest / o.months, d.each];
   const gross = goal === 'interest' ? d.interest : d.paid + d.interest;
   return [gross, gross - d.cut];
+}
+
+// Income tax on what deposit() returned, at `bracket`: each year's interest past the 儲蓄投資特別扣除額
+// (TAX_FREE, taken to be unused by any other income) is taxed. Regular and lump deposits are paid
+// all their interest in the year they mature; payout month by month, counted in runs of 12 months.
+const TAX_FREE = 270000;
+function incomeTax(d, kind, bracket) {
+  const years = kind === 'payout' ? group(d.rows, 12).map(g => sum(g, 'interest')) : [d.interest];
+  return Math.round(years.reduce((s, y) => s + Math.max(0, y - TAX_FREE) * bracket, 0));
 }
 
 // Into how many equal deposits `o` has to be split so that no single interest payment reaches
@@ -759,7 +775,12 @@ function calcSave() {
     facts.push(kind === 'regular' ? `分成 ${k} 個帳戶各存 1/${k}，利息都不到 2 萬，可省 <b>${money(d.cut)} 元</b>`
       : `拆成 ${k} 張各 ${amt(P / k)} 的定存單，${isPayout ? '每月' : ''}利息都不到 2 萬，可省 <b>${money(d.cut)} 元</b>`);
   }
-  if (isPayout ? d.interest / months * 12 > 270000 : d.interest > 270000) {
+  const bracket = +pick('s-tax') / 100;
+  if (bracket) {
+    const tax = incomeTax(d, kind, bracket);
+    facts.push(tax ? `超過 27 萬免稅額的利息要繳所得稅約 <b>${money(tax)} 元</b>，稅後利息 <b>${money(interest - tax)} 元</b>`
+                   : '利息在 27 萬免稅額內，不用繳所得稅');
+  } else if (isPayout ? d.interest / months * 12 > TAX_FREE : d.interest > TAX_FREE) {
     facts.push(isPayout ? '每年利息超過 27 萬元免稅額，超過的部分要併入綜合所得'
                         : '利息在到期那年一次入帳，超過 27 萬元免稅額的部分要併入綜合所得');
   }

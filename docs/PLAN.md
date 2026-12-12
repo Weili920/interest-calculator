@@ -7,7 +7,7 @@
   - 零存整付: initial principal plus a monthly deposit.
   - 整存整付: one deposit.
   - 存本取息: one deposit whose interest is paid out every month.
-- Inputs: principal, monthly deposit (零存整付 only), annual rate, inflation rate, term in years or months (switching the unit converts the value), compounding (not for 存本取息): simple / yearly / quarterly / monthly / daily / hourly, an optional target with what it measures (本利和: the amount back at maturity, or 利息: the interest alone; 存本取息 always the monthly payment), and whether to deduct the 二代健保 premium (on by default).
+- Inputs: principal, monthly deposit (零存整付 only), annual rate, inflation rate, term in years or months (switching the unit converts the value), compounding (not for 存本取息): simple / yearly / quarterly / monthly / daily / hourly, an optional target with what it measures (本利和: the amount back at maturity, or 利息: the interest alone; 存本取息 always the monthly payment), an income tax bracket (不計 / 5 / 12 / 20 / 30 / 40%), and whether to deduct the 二代健保 premium (on by default).
 - Rules: every deposit goes in at the start of its month, the initial amount together with the first monthly one. Interest accrues monthly on the credited balance and is credited at the chosen frequency; any interest still uncredited is paid at maturity. Simple interest earns on the deposits only. Daily and hourly compounding grow the balance by 365/12 days (8,760/12 hours) each month. 存本取息 pays principal × rate ÷ 12, rounded to 元, each month. Other amounts are rounded to 元 only for display.
 - 二代健保 premium: 零存整付 and 整存整付 pay all their interest at maturity in one payment, 存本取息 one payment a month. A payment of at least 20,000 元 loses 2.11% of itself (counting at most 1,000 萬元), rounded to 元. The rate lives in `PREMIUM_RATE`.
 - Shows:
@@ -18,7 +18,7 @@
   - With a target: the monthly deposit (零存整付) or deposit (整存整付) that reaches it, the yearly rate the current plan needs (rounded up to 0.001%), and how long the current plan takes. For 存本取息 the target is a monthly payment: it shows the deposit and the rate needed. All of these count after the premium; where the premium starts, the search takes the smallest amount that still reaches the target.
   - With inflation above 0: what the maturity amount (or, for 存本取息, the principal) is worth in today's money, and the real annual rate.
   - The premium deducted, if any, and how to avoid it: split the deposit into k equal certificates (零存整付: k accounts each taking 1/k of the principal and the monthly deposit), with k the fewest that keep every interest payment under 2 萬. It saves the whole premium.
-  - A note when interest paid in one year passes the 270,000 元 儲蓄投資特別扣除額.
+  - Income tax: with a bracket, the tax on each year's interest past the 270,000 元 儲蓄投資特別扣除額 (taken to be unused by any other income) and the interest left after the premium and the tax. 零存整付 and 整存整付 count all their interest in the year they mature; 存本取息 counts each run of 12 months. The tax is not taken off the summary, since banks don't withhold it. With no bracket, a note when interest paid in one year passes the deduction.
 - Comparison beside the chart: interest under every compounding mode, plus 存本取息 for a single deposit, with the difference from the current choice. Clicking a row switches to it.
 - The line chart has two lines: total deposited and total value (for 存本取息, the principal and the principal plus interest received). The gap between them is the interest. It has one point per year end, or per month end when the term is 24 months or less. The table can show each year or each month.
 
@@ -60,7 +60,7 @@
 Done in this order, one commit each:
 1. [x] Savings target as interest: the target can be the amount back at maturity or the interest alone; also the yearly rate that reaches the target.
 2. [x] Split deposits to avoid the premium: how many certificates keep each payment under 2 萬, and what that saves.
-3. [ ] Income tax at a chosen bracket on interest above the 27 萬 deduction.
+3. [x] Income tax at a chosen bracket on interest above the 27 萬 deduction.
 4. [ ] Early termination: a table column with what comes back if the deposit is closed at that row (80% of the rate).
 5. [ ] Savings rate changes ("from year N, rate R"), like the loan's.
 6. [ ] Loan fees and the APR (總費用年百分率); prepayment earns the loan rate, compared with saving.
