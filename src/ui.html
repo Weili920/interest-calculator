@@ -241,6 +241,7 @@
   <div class="seg big" id="tabs" role="tablist">
     <button class="on" data-v="save" role="tab">存款</button>
     <button data-v="loan" role="tab">貸款</button>
+    <button data-v="draw" role="tab">提領</button>
   </div>
 
   <div class="pane" data-pane="save">
@@ -344,6 +345,34 @@
       <div class="list" id="l-prepays"></div>
       <div class="seg mini" id="l-after" hidden><button class="on" data-v="shorten">縮短年限</button><button data-v="lower">降低月付</button></div>
       <button class="add" data-add="l-prepays">＋ 提前還款</button>
+    </div>
+  </div>
+
+  <div class="pane" data-pane="draw" hidden>
+    <div class="seg" id="d-solve">
+      <button class="on" data-v="last">已知每月提領</button><button data-v="most">已知提領年數</button>
+    </div>
+    <div class="field">
+      <label class="label" for="d-principal">本金<span class="aside"></span></label>
+      <div class="input"><input id="d-principal" data-kind="money" data-step="100000" value="10,000,000"><span class="unit">元</span></div>
+    </div>
+    <div class="field">
+      <label class="label" for="d-monthly">每月提領<span class="aside"></span></label>
+      <div class="input"><input id="d-monthly" data-kind="money" data-step="1000" value="50,000"><span class="unit">元</span></div>
+    </div>
+    <div class="field" hidden>
+      <label class="label" for="d-years">提領年數<span class="aside"></span></label>
+      <div class="input"><input id="d-years" data-step="1" value="30"><span class="unit">年</span></div>
+    </div>
+    <div class="pair">
+      <div class="field">
+        <label class="label" for="d-rate">年報酬率<span class="aside"></span></label>
+        <div class="input"><input id="d-rate" data-step="0.1" value="3"><span class="unit">%</span></div>
+      </div>
+      <div class="field">
+        <label class="label" for="d-raise">每年調高<span class="aside"></span></label>
+        <div class="input"><input id="d-raise" data-step="0.1" value="2"><span class="unit">%</span></div>
+      </div>
     </div>
   </div>
 
@@ -624,6 +653,37 @@ function maxLoan(budget, rates, months, grace, method, prepays = [], after = 'sh
   return firstTrue(0, Math.ceil((budget + 1) * months + sum(prepays, 'amount')), over) - 1;
 }
 
+// Drawing a sum down: each month it earns rate / 12, then `monthly` comes out, raised by `raise`
+// every 12 months. One row per month { draw, interest, balance } until the money runs out (the last
+// draw may be only what was left) or `limit` months pass.
+function drawdown(principal, monthly, rate, raise, limit = 1200) {
+  const rows = [];
+  let bal = principal, w = monthly;
+  for (let m = 1; m <= limit && bal > 0.005; m++) {
+    if (m > 1 && (m - 1) % 12 === 0) w *= 1 + raise;
+    const interest = bal * rate / 12;
+    bal += interest;
+    const draw = Math.min(w, bal);
+    bal -= draw;
+    rows.push({ draw, interest, balance: bal });
+  }
+  return rows;
+}
+
+// The most per month, in whole 元 and raised as in drawdown(), that lasts `months` full months.
+function maxDraw(principal, rate, raise, months) {
+  const lasts = w => {  // once the balance goes below 0 it only falls
+    let bal = principal;
+    for (let m = 1; m <= months; m++) {
+      if (m > 1 && (m - 1) % 12 === 0) w *= 1 + raise;
+      bal = bal * (1 + rate / 12) - w;
+    }
+    return bal >= -1e-6;
+  };
+  const hi = Math.ceil(principal * (1 + rate / 12) ** months);
+  return firstTrue(0, hi, w => !lasts(w)) - 1;
+}
+
 // 總費用年百分率: 12 × the monthly rate at which the loan's payments, prepayments included, are
 // worth what was received, the amount less the fees paid up front.
 function apr(amount, fees, rows) {
@@ -791,6 +851,7 @@ const METHOD_NAMES = { equal: '本息平均攤還', principal: '本金平均攤�
 const NOTES = {
   save: '零存整付每月在月初存入。零存整付、整存整付的利息到期一次給付，存本取息每月給付；單次利息達 2 萬元扣 2.11% 補充保費。中途解約以原利率八折估算。',
   loan: '每月利息 = 剩餘本金 × 年利率 ÷ 12，四捨五入到元；寬限期內只繳利息。利率改變、或提前還款選降低月付時，依剩餘本金與期數重算月付。',
+  draw: '每月先以年報酬率 ÷ 12 計息，月底再提領；每滿 12 個月，提領金額依「每年調高」增加，可用來跟上通膨。不計稅費。',
 };
 
 // Each calc reads its pane and returns what the page shows, or null if a field is wrong:
@@ -1045,23 +1106,116 @@ function calcLoan() {
   };
 }
 
+// A month past the 100 years drawdown() looks at: the money never runs out.
+const FOREVER = 1201;
+const lasting = m => m >= FOREVER ? '領不完' : duration(m);
+
+function calcDraw() {
+  const solve = pick('d-solve');
+  $('d-monthly').closest('.field').hidden = solve !== 'last';
+  $('d-years').closest('.field').hidden = solve !== 'most';
+  const P = read('d-principal', v => v > 0, '請輸入金額');
+  const W0 = solve === 'last' ? read('d-monthly', v => v > 0, '請輸入金額') : 0;
+  const years = solve === 'most' ? read('d-years', v => v <= 100 && Math.round(v * 12) >= 1, '請輸入年數（最多 100）') : 0;
+  const rate = read('d-rate', v => v <= 100, '請輸入 0–100');
+  const raise = read('d-raise', v => v <= 100, '請輸入 0–100');
+  if ([P, W0, years, rate, raise].some(Number.isNaN)) return null;
+  const n = Math.round(years * 12), r = rate / 100, g = raise / 100;
+  const W = solve === 'last' ? W0 : maxDraw(P, r, g, n);
+  if (W < 1) { setField($('d-principal'), '本金太少，每月領不到 1 元'); return null; }
+  const rows = drawdown(P, W, r, g, solve === 'last' ? 1200 : n);
+  const last = rows[rows.length - 1], forever = solve === 'last' && rows.length === 1200 && last.balance > 0.005;
+  const months = forever ? FOREVER : rows.length;
+  const lastW = W * (1 + g) ** Math.floor((rows.length - 1) / 12);  // each month's draw in the last year
+  const line = [`本金 ${amt(P)}`, `年報酬率 ${plain(rate)}%`, ...(raise ? [`每年調高 ${plain(raise)}%`] : [])];
+
+  const facts = [];
+  if (forever) facts.push(g ? '100 年內領不完' : '每月領的不超過利息，本金領不完');
+  else if (solve === 'last' && last.draw < lastW - 0.5) facts.push(`最後一個月只剩 <b>${money(last.draw)} 元</b>`);
+  if (g && rows.length > 12) facts.push(`每年調高 ${plain(raise)}%，${forever ? '第 100 年' : '最後一年'}每月領 <b>${money(lastW)} 元</b>`);
+
+  const drawn = sum(rows, 'draw'), earned = sum(rows, 'interest');
+  const per0 = rows.length <= 24 ? 1 : 12;
+  const buckets = per => {
+    let total = 0;
+    return group(rows, per).map((gr, i) => {
+      const draw = sum(gr, 'draw');
+      total += draw;
+      return { label: per === 12 ? `第 ${i + 1} 年` : `第 ${i + 1} 個月`, draw, interest: sum(gr, 'interest'), drawn: total,
+               balance: gr[gr.length - 1].balance };
+    });
+  };
+  // around the current choice: draws rounded to 1,000 元, whole years
+  const options = [...new Set(solve === 'last'
+    ? [0.8, 0.9, 1, 1.1, 1.2].map(f => f === 1 ? W : Math.round(W * f / 1000) * 1000).filter(w => w > 0)
+    : [-10, -5, 0, 5, 10].map(d => d ? Math.round(years) + d : years).filter(y => y >= 1 && y <= 100))];
+  return {
+    hero: solve === 'last' ? { id: 'months', k: '可領多久', v: months, fmt: 'months', good: 1 }
+                           : { id: 'monthly', k: g ? '第一年每月可領' : '每月可領', v: W, good: 1 },
+    stats: [{ id: 'drawn', k: forever ? '100 年共領出' : '總共領出', v: drawn, good: 1 },
+            { id: 'interest', k: '期間利息', v: earned, good: 1 },
+            { id: 'only', k: '只領利息每月', v: P * r / 12, good: 0 }],
+    line: line.join(' · '),
+    desc: [solve === 'last' ? `每月領 ${money(W)} 元` : `領 ${plain(years)} 年`, ...line].join(' · '),
+    facts,
+    chart: {
+      title: (per0 === 12 ? '每年底' : '每月底') + '剩餘金額與累計領出', names: ['剩餘金額', '累計領出'],
+      points: buckets(per0).map((b, i) => ({
+        x: i + 1, label: b.label, ys: [b.balance, b.drawn],
+        rows: [{ k: '剩餘金額', v: b.balance, s: 0 }, { k: '累計領出', v: b.drawn, s: 1 },
+               { k: '當期領出', v: b.draw }, { k: '當期利息', v: b.interest }],
+      })),
+    },
+    table: per => ({
+      cols: ['期別', '當期領出', '當期利息', '累計領出', '剩餘金額'],
+      rows: buckets(per).map(b => [b.label, b.draw, b.interest, b.drawn, b.balance]),
+    }),
+    compare: solve === 'last'
+      ? { title: '提領金額比較', cols: ['每月提領', '可領多久'],
+          rows: options.map(w => {
+            const rs = drawdown(P, w, r, g), out = rs.length === 1200 && rs[1199].balance > 0.005;
+            return { on: w === W, cells: [money(w), lasting(out ? FOREVER : rs.length)],
+                     pick: () => { $('d-monthly').value = nf0.format(w); update(); } };
+          }) }
+      : { title: '提領年數比較', cols: ['提領年數', g ? '第一年每月' : '每月可領'],
+          rows: options.map(y => ({
+            on: y === years, cells: [`${plain(y)} 年`, money(maxDraw(P, r, g, Math.round(y * 12)))],
+            pick: () => { $('d-years').value = plain(y); update(); },
+          })) },
+  };
+}
+
+const TABS = {
+  save: { name: '存款', prefix: 's-', calc: calcSave },
+  loan: { name: '貸款', prefix: 'l-', calc: calcLoan },
+  draw: { name: '提領', prefix: 'd-', calc: calcDraw },
+};
 let tab = 'save', current = null, pinned = {};
 const lastGood = {};  // per tab: the last valid result, whose labels stay while a field is wrong
 const BLANK = { hero: { k: '' }, stats: [], facts: [], chart: { title: '', names: [] }, table: () => ({ cols: [], rows: [] }), compare: null };
 
-const fmtV = s => s.fmt === 'pct' ? pct(s.v, 2) : `${money(s.v)}<small>元</small>`;
+// A metric's value: a percentage, a number of months, or money.
+function fmtV(s) {
+  if (s.fmt === 'pct') return pct(s.v, 2);
+  if (s.fmt !== 'months') return `${money(s.v)}<small>元</small>`;
+  if (s.v >= FOREVER) return lasting(s.v);
+  const y = Math.floor(s.v / 12), m = s.v % 12;
+  return [y && `${y}<small>年</small>`, m && `${m}<small>個月</small>`].filter(Boolean).join(' ');
+}
 
 // How `s` differs from the pinned metric with its id.
 function delta(s, base) {
   if (!base || base.id !== s.id || base.fmt !== s.fmt) return '';
   const diff = s.v - base.v;
   if (Math.abs(diff) < (s.fmt === 'pct' ? 5e-5 : 0.5)) return '<span class="d same">與基準相同</span>';
-  const size = s.fmt === 'pct' ? `${plain(+(Math.abs(diff) * 100).toFixed(2))} 個百分點` : `${money(Math.abs(diff))} 元`;
+  if (s.fmt === 'months' && Math.max(s.v, base.v) >= FOREVER) return '';  // no size to a difference from forever
+  const size = s.fmt === 'pct' ? `${plain(+(Math.abs(diff) * 100).toFixed(2))} 個百分點`
+    : s.fmt === 'months' ? duration(Math.abs(diff)) : `${money(Math.abs(diff))} 元`;
   return `<span class="d ${tone(diff, s.good) || 'same'}">${diff > 0 ? '▲' : '▼'} ${size}</span>`;
 }
 
 function update() {
-  current = tab === 'save' ? calcSave() : calcLoan();
+  current = TABS[tab].calc();
   if (current) lastGood[tab] = current;
   const shown = current || lastGood[tab] || BLANK, base = pinned[tab];
   $('hero-k').textContent = shown.hero.k;
@@ -1220,7 +1374,7 @@ $('copy').addEventListener('click', () => {
 
 $('export').addEventListener('click', () => {
   if (!current) return;
-  const name = `${tab === 'save' ? '存款' : '貸款'}明細-${pick('gran') === '12' ? '每年' : '每月'}.csv`, text = tableText(',');
+  const name = `${TABS[tab].name}明細-${pick('gran') === '12' ? '每年' : '每月'}.csv`, text = tableText(',');
   if (host) { host.postMessage(`export:${name}\n${text}`); return; }  // the app asks where, then answers below
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' }));
@@ -1332,9 +1486,9 @@ $('pin').addEventListener('click', () => {
 });
 
 $('reset').addEventListener('click', () => {
-  applyState(DEFAULTS, tab === 'save' ? 's-' : 'l-');
+  applyState(DEFAULTS, TABS[tab].prefix);
   update();
-  toast(`已恢復${tab === 'save' ? '存款' : '貸款'}的預設值`);
+  toast(`已恢復${TABS[tab].name}的預設值`);
 });
 
 function prep(input) {
@@ -1368,7 +1522,7 @@ const DEFAULTS = collectState();
 const saved = loadState();
 if (saved && typeof saved === 'object') {
   applyState(saved);
-  for (const t of ['save', 'loan']) if (saved.pinned && isPin(saved.pinned[t])) pinned[t] = saved.pinned[t];
+  for (const t in TABS) if (saved.pinned && isPin(saved.pinned[t])) pinned[t] = saved.pinned[t];
 }
 switchTab(pick('tabs'));
 update();

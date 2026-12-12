@@ -41,10 +41,21 @@
 - Comparison beside the chart: both methods' first payment and total interest, with how much less interest equal principal costs. Clicking a row switches the method.
 - The line chart shows principal repaid and interest paid each year, or each month for loans of 24 months or less. A last year shorter than 12 months shows as a drop at the end. Prepayments are not plotted: they show in the tooltip and as their own table column.
 
-### Chart (both tabs)
+### Withdrawal (提領)
+- Two ways in:
+  - Known monthly draw: shows how long the money lasts (領不完 past 100 years).
+  - Known number of years: shows the most per month (in 元) that lasts that long.
+- Inputs: principal, monthly draw or years, yearly return, yearly raise of the draw (to keep up with inflation).
+- Rules: each month the balance earns return ÷ 12, then the draw comes out; every 12 months the draw goes up by the raise. The last draw may be only what is left. No tax or fees.
+- Shows: how long it lasts or the monthly draw (the first year's, with a raise), total drawn, interest earned, and what drawing only the interest would give each month.
+- Facts: what the last month gets when it is short, that the money never runs out, and with a raise, the last year's monthly draw.
+- Comparison beside the chart: draws 10% and 20% either side (rounded to 1,000 元) with how long each lasts, or 5 and 10 years either side with the most per month. Clicking a row switches to it.
+- The line chart shows what is left and the total drawn, per year end, or per month end when it lasts 24 months or less. The table adds each period's draw and interest.
+
+### Chart (all tabs)
 - Lines are 2px with an 8px dot at the end, and the legend uses line keys. On hover, a vertical crosshair snaps to the nearest point, a dot marks each line there, and the tooltip lists every value at that point.
 
-### Both tabs
+### All tabs
 - Pin to compare: 釘選比較 keeps the current result as a baseline. The summary then shows how far each figure is from it, green when better and red when worse, until it is cleared with 取消比較. There is one baseline per tab.
 - 複製 copies the table, as shown (each year or each month), as tab-separated text that pastes into Excel. 匯出 CSV saves it as UTF-8 CSV with a BOM, so Excel reads the Chinese; the app asks where to save it. Numbers go out without thousands separators.
 - 恢復預設值 resets the current tab's inputs. It keeps the pinned baseline.
@@ -67,4 +78,4 @@ Done in this order, one commit each:
 4. [x] Early termination: a table column with what comes back if the deposit is closed at that row (80% of the rate).
 5. [x] Savings rate changes ("from year N, rate R"), like the loan's.
 6. [x] Loan fees and the APR (總費用年百分率); prepayment earns the loan rate, compared with saving.
-7. [ ] Withdrawal tab (提領): how long a sum lasts at a monthly withdrawal, or the most per month for a number of years.
+7. [x] Withdrawal tab (提領): how long a sum lasts at a monthly withdrawal, or the most per month for a number of years.

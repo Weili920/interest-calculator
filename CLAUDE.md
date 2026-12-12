@@ -8,13 +8,14 @@ Windows 桌面利息計算器：C++ Win32 視窗 + WebView2，介面寫在 HTML�
   - 開對話框不能在 WebView2 回呼裡直接做：先 `PostMessage` 給視窗再處理（見 `kExportMsg`）
 - `src/ui.html`：整個介面與計算，CSS／JS 全內嵌；`res/app.rc` 以 RCDATA 嵌進 exe，用 `NavigateToString` 顯示
   - `// ---------- math (pure: no DOM) ----------` 到 `// ---------- page ----------` 之間只放純函式。`tests/math.test.js` 靠這兩行標題切出程式碼，別改標題
+  - 分頁（存款、貸款、提領）在 `TABS` 註冊名稱、id 前綴和計算函式。各分頁輸入的 id 用前綴 `s-`／`l-`／`d-`，「恢復預設值」靠前綴找出要重設的欄位；新增欄位照用，新增分頁要選一個新前綴
   - CSS class 全頁共用、沒有作用域：新增 class 前先搜尋有沒有撞名（`.mini`、`.empty` 都撞過，症狀是元素被撐滿或飛到別處）
 - `res/app.rc`：圖示、頁面、版本資訊（FileDescription 就是工作管理員顯示的名稱）
 - `tools/make-icon.ps1`：產生 `res/app.ico`
 - WebView2 快取和 `state.json`（輸入）、`window.bin`（視窗位置）都放在 `%LOCALAPPDATA%\InterestCalculator`，exe 旁邊不產生任何檔案。測試前後若動到這兩個檔，記得還原或刪掉
 
 ## 建置與驗證
-- 建置：`powershell -ExecutionPolicy Bypass -File build.ps1` → `out\interest-calculator.exe`（約 270 KB）。改 `ui.html` 也要重建；exe 開著時會連結失敗（LNK1104），先關掉
+- 建置：`powershell -ExecutionPolicy Bypass -File build.ps1` → `out\interest-calculator.exe`（約 290 KB）。改 `ui.html` 也要重建；exe 開著時會連結失敗（LNK1104），先關掉
 - 計算：`node tests/math.test.js`
 - 看介面不必開 exe：用 headless Edge 截 `src/ui.html`（`msedge --headless=new --force-device-scale-factor=1 --window-size=1120,760 --screenshot=<png> <file url>`）
   - 截圖常停在動畫中途 → 在副本注入 `*{animation:none!important;transition:none!important}`

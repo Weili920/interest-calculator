@@ -4,7 +4,8 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui.html'), 'utf8');
 const code = html.split('// ---------- math (pure: no DOM) ----------')[1].split('// ---------- page ----------')[0];
 const M = new Function(code + '; return { savings, payout, deposit, premium, monthsToReach, loan, maxLoan, firstTrue,'
-  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount, incomeTax, earlyClose, apr };')();
+  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount, incomeTax, earlyClose, apr,'
+  + ' drawdown, maxDraw };')();
 
 let fails = 0;
 const near = (name, got, want, tol = 0.01) => {
@@ -224,6 +225,23 @@ near('tiers, payout: each is the first payment', pt.each, Math.round(2e7 * 0.01 
 const et = M.earlyClose({ kind: 'lump', principal: 1e6, monthly: 0, rate: st, months: 36, mode: 'month', withPremium: false });
 near('tiers, earlyClose: 80% of each rate', et[23], 1e6 * (1 + 0.008 / 12) ** 12 * (1 + 0.016 / 12) ** 12);
 near('earlyClose, payout: maturity returns the principal', ecp[23], 1e6, 0);
+
+// ---- drawing down ----
+const dz = M.drawdown(1.2e6, 10000, 0, 0);
+is(`drawdown, no interest: 120 months of 10,000 (${dz.length})`, dz.length === 120 && dz.every(x => x.draw === 10000));
+const di = 0.03 / 12, dn = 360, dP = 1e7;
+const dW = M.maxDraw(dP, 0.03, 0, dn);
+near('maxDraw: the annuity payment, to the 元 below', dW, Math.floor(dP * di / (1 - (1 + di) ** -dn)), 0);
+const dd = M.drawdown(dP, dW, 0.03, 0, dn);
+is(`  lasts all ${dn} months (${Math.round(end(dd).balance)} left)`, dd.length === dn && dd.every(x => x.draw === dW) && end(dd).balance >= 0);
+is('  one 元 more runs out sooner', M.drawdown(dP, dW + 1, 0.03, 0).length === dn && end(M.drawdown(dP, dW + 1, 0.03, 0)).draw < dW + 1);
+is('drawdown: drawing only the interest never runs out', M.drawdown(dP, dP * di, 0.03, 0).length === 1200);
+const dr = M.drawdown(dP, 30000, 0.03, 0.02, 36);
+near('drawdown: the draw goes up 2% after 12 months', dr[12].draw, 30000 * 1.02, 1e-6);
+near('drawdown: and again after 24', dr[24].draw, 30000 * 1.02 ** 2, 1e-6);
+const dRaise = M.maxDraw(dP, 0.03, 0.02, dn);
+is(`maxDraw with a raise (${dRaise}): lasts, one more does not`,
+   M.drawdown(dP, dRaise, 0.03, 0.02).length >= dn && M.drawdown(dP, dRaise + 1, 0.03, 0.02).length <= dn);
 
 // ---- helpers ----
 is('group: 30 months by 12 -> 12,12,6', M.group(Array(30).fill(0), 12).map(g => g.length).join() === '12,12,6');
