@@ -4,7 +4,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui.html'), 'utf8');
 const code = html.split('// ---------- math (pure: no DOM) ----------')[1].split('// ---------- page ----------')[0];
 const M = new Function(code + '; return { savings, payout, deposit, premium, monthsToReach, loan, maxLoan, firstTrue,'
-  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount, incomeTax, earlyClose };')();
+  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount, incomeTax, earlyClose, apr };')();
 
 let fails = 0;
 const near = (name, got, want, tol = 0.01) => {
@@ -103,6 +103,15 @@ near('  and only what was owed', M.sum(off, 'principal') + M.sum(off, 'extra'), 
 const gp = M.loan(A, 0.022, n, 24, 'equal', [{ at: 12, amount: 1e6 }], 'shorten');
 near('prepaying in the grace period lowers the payment after it', gp[24].payment,
      Math.round(9e6 * lr / (1 - (1 + lr) ** -336)), 0);
+
+// 總費用年百分率
+near('apr: no fees is the loan rate', M.apr(A, 0, eq), 0.022, 2e-6);
+const fee = 30000, aprF = M.apr(A, fee, eq);
+let pv = 0;
+eq.forEach((x, k) => { pv += x.payment / (1 + aprF / 12) ** (k + 1); });
+near('apr: with fees, the payments are worth the amount less the fees', pv, A - fee, 1);
+is(`apr: fees raise it (${(aprF * 100).toFixed(3)}%)`, aprF > 0.022);
+near('apr: prepayments count as payments', M.apr(A, 0, sh), 0.022, 2e-6);
 
 // the most that can be borrowed
 const most = M.maxLoan(30000, 0.022, n, 0, 'equal');

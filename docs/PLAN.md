@@ -28,7 +28,7 @@
 - Two ways in:
   - Known amount: shows the payment.
   - Known monthly budget: shows the most that can be borrowed, so that no month's payment passes the budget. The last month is not counted, since it only clears rounding.
-- Inputs: amount or budget, annual rate, rate changes (up to 5: "from year N, rate R"), term in years, grace period in years, repayment method: equal payments (本息平均攤還) or equal principal (本金平均攤還), and prepayments (up to 5: "at the end of year N, amount A") with what happens after them: shorten the term (keep the payment) or lower the payment (keep the term).
+- Inputs: amount or budget, annual rate, rate changes (up to 5: "from year N, rate R"), term in years, grace period in years, optional fees (開辦費, 帳管費 and the like, paid up front), repayment method: equal payments (本息平均攤還) or equal principal (本金平均攤還), and prepayments (up to 5: "at the end of year N, amount A") with what happens after them: shorten the term (keep the payment) or lower the payment (keep the term).
 - Rules: each month's interest = remaining principal × that month's rate ÷ 12, rounded to 元. During the grace period only interest is paid. When the grace period ends, the rate changes, or a prepayment lowers the payment, the payment is worked out again from the remaining principal and months. A prepayment in the grace period always lowers the later payment, since none is set yet. Equal payments: the payment is rounded to 元, and the last month clears what rounding left. Equal principal: principal per month = what is left ÷ the months left, rounded.
 - Shows:
   - Known amount: the payment (equal payments) or the first payment (equal principal), counted after any grace period, plus total interest and total repaid. The third figure is the interest share (equal payments, no grace period), the payment during the grace period (equal payments with a grace period), or the last payment (equal principal).
@@ -36,7 +36,8 @@
 - Facts under the summary:
   - How much the payment drops each month (equal principal).
   - Each later payment change (equal payments with rate changes or prepayments).
-  - With prepayments: the interest saved, and how much sooner the loan ends.
+  - With prepayments: the interest saved, how much sooner the loan ends, and that prepaying earns the loan rate, so it beats saving at any lower rate.
+  - With fees: the 總費用年百分率, 12 × the monthly rate at which the payments (prepayments included) are worth the amount less the fees.
 - Comparison beside the chart: both methods' first payment and total interest, with how much less interest equal principal costs. Clicking a row switches the method.
 - The line chart shows principal repaid and interest paid each year, or each month for loans of 24 months or less. A last year shorter than 12 months shows as a drop at the end. Prepayments are not plotted: they show in the tooltip and as their own table column.
 
@@ -65,5 +66,5 @@ Done in this order, one commit each:
 3. [x] Income tax at a chosen bracket on interest above the 27 萬 deduction.
 4. [x] Early termination: a table column with what comes back if the deposit is closed at that row (80% of the rate).
 5. [x] Savings rate changes ("from year N, rate R"), like the loan's.
-6. [ ] Loan fees and the APR (總費用年百分率); prepayment earns the loan rate, compared with saving.
+6. [x] Loan fees and the APR (總費用年百分率); prepayment earns the loan rate, compared with saving.
 7. [ ] Withdrawal tab (提領): how long a sum lasts at a monthly withdrawal, or the most per month for a number of years.

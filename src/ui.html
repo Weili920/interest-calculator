@@ -332,6 +332,10 @@
       </div>
     </div>
     <div class="field">
+      <label class="label" for="l-fees">相關費用<span class="aside"></span></label>
+      <div class="input"><input id="l-fees" data-kind="money" data-step="1000" placeholder="選填：開辦費、帳管費等"><span class="unit">元</span></div>
+    </div>
+    <div class="field">
       <span class="label">還款方式</span>
       <div class="seg" id="l-method"><button class="on" data-v="equal">本息平均攤還</button><button data-v="principal">本金平均攤還</button></div>
     </div>
@@ -618,6 +622,22 @@ function maxLoan(budget, rates, months, grace, method, prepays = [], after = 'sh
   const over = A => loan(A, rates, months, grace, method, prepays, after)
     .some((x, k, rows) => x.payment > budget && (k < rows.length - 1 || k === 0));
   return firstTrue(0, Math.ceil((budget + 1) * months + sum(prepays, 'amount')), over) - 1;
+}
+
+// 總費用年百分率: 12 × the monthly rate at which the loan's payments, prepayments included, are
+// worth what was received, the amount less the fees paid up front.
+function apr(amount, fees, rows) {
+  const worth = i => {  // the payments discounted at monthly rate i
+    let s = 0, f = 1;
+    for (const r of rows) { f /= 1 + i; s += (r.payment + r.extra) * f; }
+    return s;
+  };
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 60; k++) {
+    const mid = (lo + hi) / 2;
+    if (worth(mid) > amount - fees) lo = mid; else hi = mid;
+  }
+  return 12 * (lo + hi) / 2;
 }
 
 // The smallest integer in [lo, hi] for which `ok` holds, where `ok` turns true at some point and then
@@ -943,7 +963,8 @@ function calcLoan() {
   const rate = read('l-rate', v => v <= 100, '請輸入 0–100');
   const years = read('l-years', v => v <= 100 && Math.round(v * 12) >= 1, '請輸入年數');
   const grace = read('l-grace', v => v <= 100, '請輸入年數');
-  if ([A0, budget, rate, years, grace].some(Number.isNaN)) return null;
+  const fees = readOptional('l-fees', () => true, '請輸入金額，或留空');  // null when left empty
+  if ([A0, budget, rate, years, grace, fees].some(Number.isNaN)) return null;
   const n = Math.round(years * 12), g = Math.round(grace * 12);
   setField($('l-years'), '', `共 ${n} 期`);
   if (g >= n) { setField($('l-grace'), '要比貸款年限短'); return null; }
@@ -954,6 +975,7 @@ function calcLoan() {
   const rates = [{ from: 1, rate: rate / 100 }, ...tiers];
   const A = solve === 'amount' ? A0 : maxLoan(budget, rates, n, g, method, prepays, after);
   if (A < 1) { setField($('l-budget'), '預算太低'); return null; }
+  if (fees >= A) { setField($('l-fees'), '要比貸款金額少'); return null; }
   const rows = loan(A, rates, n, g, method, prepays, after);
   const at = rs => rs[Math.min(g, rs.length - 1)];  // the first payment after the grace period
   const totalInterest = sum(rows, 'interest'), extra = sum(rows, 'extra'), first = at(rows), last = rows[rows.length - 1];
@@ -973,7 +995,9 @@ function calcLoan() {
     const base = loan(A, rates, n, g, method, [], after);
     facts.push(`提前還款 ${amt(extra)}，省下利息 <b>${money(sum(base, 'interest') - totalInterest)} 元</b>`);
     if (rows.length < base.length) facts.push(`提早 <b>${duration(base.length - rows.length)}</b>還清`);
+    facts.push(`提前還款的報酬就是貸款利率 ${rateText}，比存款利率高就划算`);
   }
+  if (fees) facts.push(`含相關費用 ${money(fees)} 元，總費用年百分率 <b>${pct(apr(A, fees, rows), 2)}</b>`);
 
   const pay = { id: 'pay', k: (g ? '寬限期後' : '') + (method === 'equal' ? '每月應繳' : '首期應繳'), v: first.payment, good: -1 };
   const interestStat = { id: 'interest', k: '總利息', v: totalInterest, good: -1 };
