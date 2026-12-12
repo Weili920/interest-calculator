@@ -463,6 +463,22 @@ function toward(o, goal) {
   return [gross, gross - d.cut];
 }
 
+// What comes back if a deposit is closed at the end of each month. As banks do, the time it ran
+// earns EARLY_RATE (80%) of the rate: regular and lump return the deposits with that interest, less
+// the premium; payout returns the principal less what it was paid above that. The last month is
+// maturity, which pays in full.
+const EARLY_RATE = 0.8;
+function earlyClose(o) {
+  if (o.kind === 'payout') {
+    const over = Math.round(o.principal * o.rate / 12) - o.principal * o.rate * EARLY_RATE / 12;
+    return Array.from({ length: o.months }, (_, k) => k + 1 < o.months ? o.principal - over * (k + 1) : o.principal);
+  }
+  const rows = savings(o.principal, o.kind === 'lump' ? 0 : o.monthly, o.rate * EARLY_RATE, o.months, o.mode);
+  const out = rows.map(r => r.value - (o.withPremium ? premium(Math.round(r.value - r.paid)) : 0));
+  out[out.length - 1] = deposit(o).value;
+  return out;
+}
+
 // Income tax on what deposit() returned, at `bracket`: each year's interest past the 儲蓄投資特別扣除額
 // (TAX_FREE, taken to be unused by any other income) is taxed. Regular and lump deposits are paid
 // all their interest in the year they mature; payout month by month, counted in runs of 12 months.
@@ -714,7 +730,7 @@ const KIND_NAMES = { regular: '零存整付', lump: '整存整付', payout: '存
 const MODE_NAMES = { simple: '單利', year: '年複利', quarter: '季複利', month: '月複利', day: '日複利', hour: '時複利' };
 const METHOD_NAMES = { equal: '本息平均攤還', principal: '本金平均攤還' };
 const NOTES = {
-  save: '零存整付每月在月初存入。零存整付、整存整付的利息到期一次給付，存本取息每月給付；單次利息達 2 萬元扣 2.11% 補充保費。',
+  save: '零存整付每月在月初存入。零存整付、整存整付的利息到期一次給付，存本取息每月給付；單次利息達 2 萬元扣 2.11% 補充保費。中途解約以原利率八折估算。',
   loan: '每月利息 = 剩餘本金 × 年利率 ÷ 12，四捨五入到元；寬限期內只繳利息。利率改變、或提前還款選降低月付時，依剩餘本金與期數重算月付。',
 };
 
@@ -785,9 +801,11 @@ function calcSave() {
                         : '利息在到期那年一次入帳，超過 27 萬元免稅額的部分要併入綜合所得');
   }
 
+  const early = earlyClose(o);
   const buckets = per => group(d.rows, per).map((g, i) => {
     const last = g[g.length - 1];
-    return { label: per === 12 ? `第 ${i + 1} 年` : `第 ${i + 1} 個月`, paid: last.paid, interest: sum(g, 'interest'), value: last.value };
+    return { label: per === 12 ? `第 ${i + 1} 年` : `第 ${i + 1} 個月`, paid: last.paid, interest: sum(g, 'interest'), value: last.value,
+             early: early[i * per + g.length - 1] };
   });
   const chartPer = months <= 24 ? 1 : 12;
   return {
@@ -811,9 +829,10 @@ function calcSave() {
       })),
     },
     table: per => isPayout
-      ? { cols: ['期別', '本金', '當期領息', '累計領息'], rows: buckets(per).map(b => [b.label, b.paid, b.interest, b.value - b.paid]) }
-      : { cols: ['期別', '累計投入', '當期利息', '累計利息', '本利和'],
-          rows: buckets(per).map(b => [b.label, b.paid, b.interest, b.value - b.paid, b.value]) },
+      ? { cols: ['期別', '本金', '解約退回本金', '當期領息', '累計領息'],
+          rows: buckets(per).map(b => [b.label, b.paid, b.early, b.interest, b.value - b.paid]) }
+      : { cols: ['期別', '累計投入', '當期利息', '累計利息', '解約可領', '本利和'],
+          rows: buckets(per).map(b => [b.label, b.paid, b.interest, b.value - b.paid, b.early, b.value]) },
     compare: saveCompare(o, interest),
   };
 }

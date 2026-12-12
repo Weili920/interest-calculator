@@ -4,7 +4,7 @@ const path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui.html'), 'utf8');
 const code = html.split('// ---------- math (pure: no DOM) ----------')[1].split('// ---------- page ----------')[0];
 const M = new Function(code + '; return { savings, payout, deposit, premium, monthsToReach, loan, maxLoan, firstTrue,'
-  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount, incomeTax };')();
+  + ' effectiveRate, group, niceScale, sum, toward, leastAmount, leastRate, splitCount, incomeTax, earlyClose };')();
 
 let fails = 0;
 const near = (name, got, want, tol = 0.01) => {
@@ -190,6 +190,15 @@ const poBig = M.deposit({ kind: 'payout', principal: 3e7, rate: 0.017, months: 3
 const perYear = Math.round(3e7 * 0.017 / 12);
 near('incomeTax, payout: each 12 months past 27 萬, the last 6 months under it', M.incomeTax(poBig, 'payout', 0.2),
      Math.round(2 * (perYear * 12 - 270000) * 0.2 + Math.max(0, perYear * 6 - 270000) * 0.2), 0);
+
+// ---- closing early ----
+const ec = M.earlyClose({ ...base, kind: 'lump', withPremium: false });
+near('earlyClose, lump: after 5 years, 80% of the rate', ec[59], 1e6 * (1 + i * 0.8) ** 60);
+near('earlyClose, lump: maturity pays in full', ec[119], 1e6 * (1 + i) ** 120);
+const ecp = M.earlyClose({ kind: 'payout', principal: 1e6, monthly: 0, rate: 0.017, months: 24 });
+near('earlyClose, payout: 20% of a year of interest comes back off the principal', ecp[11],
+     1e6 - 12 * (Math.round(1e6 * 0.017 / 12) - 1e6 * 0.017 * 0.8 / 12));
+near('earlyClose, payout: maturity returns the principal', ecp[23], 1e6, 0);
 
 // ---- helpers ----
 is('group: 30 months by 12 -> 12,12,6', M.group(Array(30).fill(0), 12).map(g => g.length).join() === '12,12,6');

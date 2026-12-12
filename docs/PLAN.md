@@ -21,6 +21,7 @@
   - Income tax: with a bracket, the tax on each year's interest past the 270,000 元 儲蓄投資特別扣除額 (taken to be unused by any other income) and the interest left after the premium and the tax. 零存整付 and 整存整付 count all their interest in the year they mature; 存本取息 counts each run of 12 months. The tax is not taken off the summary, since banks don't withhold it. With no bracket, a note when interest paid in one year passes the deduction.
 - Comparison beside the chart: interest under every compounding mode, plus 存本取息 for a single deposit, with the difference from the current choice. Clicking a row switches to it.
 - The line chart has two lines: total deposited and total value (for 存本取息, the principal and the principal plus interest received). The gap between them is the interest. It has one point per year end, or per month end when the term is 24 months or less. The table can show each year or each month.
+- Closing early: a table column shows what comes back if the deposit is closed at the end of that row. The time it ran earns 80% of the rate (banks use 80% of the posted rate for the shorter term, which is usually lower still, so this is an upper estimate). 零存整付 and 整存整付 return the deposits with that interest, less the premium (解約可領); 存本取息 returns the principal less what it was paid above that (解約退回本金). The last row is maturity, which pays in full.
 
 ### Loan (貸款)
 - Two ways in:
@@ -61,7 +62,7 @@ Done in this order, one commit each:
 1. [x] Savings target as interest: the target can be the amount back at maturity or the interest alone; also the yearly rate that reaches the target.
 2. [x] Split deposits to avoid the premium: how many certificates keep each payment under 2 萬, and what that saves.
 3. [x] Income tax at a chosen bracket on interest above the 27 萬 deduction.
-4. [ ] Early termination: a table column with what comes back if the deposit is closed at that row (80% of the rate).
+4. [x] Early termination: a table column with what comes back if the deposit is closed at that row (80% of the rate).
 5. [ ] Savings rate changes ("from year N, rate R"), like the loan's.
 6. [ ] Loan fees and the APR (總費用年百分率); prepayment earns the loan rate, compared with saving.
 7. [ ] Withdrawal tab (提領): how long a sum lasts at a monthly withdrawal, or the most per month for a number of years.
