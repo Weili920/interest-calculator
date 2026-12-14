@@ -1,6 +1,6 @@
 # 利息計算器
 
-Windows 桌面利息計算器：C++ Win32 視窗 + WebView2，介面寫在 HTML。目標是 exe 越小越好、介面有質感，做法參考 `e:\Projects\valorant-store`。功能與規則見 [docs/PLAN.md](docs/PLAN.md)。
+Windows 桌面利息計算器：C++ Win32 視窗 + WebView2，介面寫在 HTML。目標是 exe 越小越好、介面有質感，做法參考 `..\valorant-store`。功能與規則見 [docs/PLAN.md](docs/PLAN.md)。
 
 ## 結構
 - `src/main.cpp`：開視窗、建 WebView2、載入頁面，並關掉瀏覽器行為（快捷鍵、DevTools、右鍵選單、拖放）。也負責頁面自己做不到的事：存讀狀態和視窗位置、剪貼簿、另存 CSV 對話框。不放計算邏輯
