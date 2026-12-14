@@ -12,7 +12,6 @@ Windows 桌面利息計算器。目標是 exe 越小越好、介面有質感。�
 - `rules.json`：上面那些數字的最新版。app 啟動時從 GitHub（`RULES_URL`）抓，這是 app 唯一的網路請求
   - `src/ui.html` 的 `BUILTIN_RULES` 是第一次開又沒網路時的備用。發新版前把 `rules.json` 抄過去；兩邊不同時，測試會印 note 提醒
   - 規則的算法變了（不只數字）：`rules.json` 的 `schema` 和 `RULES_SCHEMA` 一起加 1。舊版 app 看到比自己新的 schema 會提示下載新版
-- 版號在 `res/app.rc`
 - 資料在 `%LOCALAPPDATA%\InterestCalculator`：`state.json`（輸入）、`window.bin`（視窗位置）
 
 ## 建置與驗證
